@@ -74,7 +74,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         arrowImage = GetComponent<Image>();
         mainCam = Camera.main;
 
-        // অটোমেটিক নিজস্ব LineRenderer ডিটেক্ট করা
+       
         if (lineRenderer == null)
         {
             lineRenderer = GetComponent<LineRenderer>();
