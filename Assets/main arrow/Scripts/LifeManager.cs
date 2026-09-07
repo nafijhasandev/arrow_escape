@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -12,29 +11,15 @@ public class LifeManager : MonoBehaviour
     public int maxLives = 3;
     private int currentLives;
 
-    
-   
+    [Header("UI Panels & Hearts")]
     public List<GameObject> heartObjects = new List<GameObject>();
-
-   
     public GameObject gameOverPanel;
-
-   
     public GameObject winPanel;
+    public GameObject resetDialog;
 
-    [Tooltip("বোর্ড অবজেক্ট (ঐচ্ছিক)ok")]
-    public GameObject gameBoard;
-
-    [HideInInspector]
-    public bool isGameOver = false;
-
-    [HideInInspector]
-    public bool isGameWon = false;
-
+    [HideInInspector] public bool isGameOver = false;
+    [HideInInspector] public bool isGameWon = false;
     private bool hasGameStarted = false;
-    public GameObject Restart;
-  
-
 
     void Awake()
     {
@@ -48,37 +33,40 @@ public class LifeManager : MonoBehaviour
         }
     }
 
-    void Start()
+    // প্রতিবার নতুন লেভেল বা রিস্টার্টে LevelManager এটি কল করবে
+    public void OnLevelLoaded()
     {
         currentLives = maxLives;
+        isGameOver = false;
+        isGameWon = false;
+        hasGameStarted = false;
+
+        UpdateHeartsUI();
 
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
+        if (resetDialog != null) resetDialog.SetActive(false);
 
-        StartCoroutine(InitGameStart());
-        Restart.SetActive(false);
+        StartCoroutine(EnableGameplayDelayed());
     }
 
-    IEnumerator InitGameStart()
+    IEnumerator EnableGameplayDelayed()
     {
         yield return new WaitForSeconds(0.2f);
-
         hasGameStarted = true;
     }
 
     void Update()
     {
-      
         if (hasGameStarted && !isGameOver && !isGameWon)
         {
             if (CheckAllArrowsCleared())
             {
-                StartCoroutine(TriggerFastWinRoutine());
+                StartCoroutine(TriggerWinRoutine());
             }
         }
     }
 
-    // স্মার্ট চেক: সব অ্যারো অলরেডি স্ক্রিনের বাইরে ছুটছে কি না
     bool CheckAllArrowsCleared()
     {
         if (UIArrowPuzzle.allActiveArrows.Count == 0) return true;
@@ -87,7 +75,7 @@ public class LifeManager : MonoBehaviour
         {
             if (arrow != null && !arrow.isClearing)
             {
-                return false; // এখনও বোর্ডে কোনো অ্যারো বসে আছে
+                return false;
             }
         }
         return true;
@@ -98,22 +86,22 @@ public class LifeManager : MonoBehaviour
         if (isGameOver || isGameWon) return;
 
         currentLives--;
-
-        if (heartObjects.Count > 0)
-        {
-            int lastIndex = heartObjects.Count - 1;
-            GameObject heartToDestroy = heartObjects[lastIndex];
-            heartObjects.RemoveAt(lastIndex);
-
-            if (heartToDestroy != null)
-            {
-                Destroy(heartToDestroy);
-            }
-        }
+        UpdateHeartsUI();
 
         if (currentLives <= 0)
         {
             TriggerGameOver();
+        }
+    }
+
+    void UpdateHeartsUI()
+    {
+        for (int i = 0; i < heartObjects.Count; i++)
+        {
+            if (heartObjects[i] != null)
+            {
+                heartObjects[i].SetActive(i < currentLives);
+            }
         }
     }
 
@@ -129,57 +117,47 @@ public class LifeManager : MonoBehaviour
             }
         }
 
-        if (gameBoard != null) gameBoard.SetActive(false);
-
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(true);
         }
     }
 
-  
-    IEnumerator TriggerFastWinRoutine()
+    IEnumerator TriggerWinRoutine()
     {
         isGameWon = true;
-
-      
         yield return new WaitForSeconds(0.25f);
-
-        if (gameBoard != null) gameBoard.SetActive(false);
 
         if (winPanel != null)
         {
             winPanel.SetActive(true);
         }
-        Debug.Log("<color=green>Fantastic! Level Complete!</color>");
     }
 
-    public void RestartGame()
+    // বাটন ইভেন্ট হ্যান্ডলার
+    public void OnClickNextLevel()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
-    public void NextLevel()
-    {
-        int nextSceneIndex = SceneManager.GetActiveScene().buildIndex + 1;
-        if (nextSceneIndex < SceneManager.sceneCountInBuildSettings)
+        if (LevelManager.Instance != null)
         {
-            SceneManager.LoadScene(nextSceneIndex);
-        }
-        else
-        {
-            RestartGame();
+            LevelManager.Instance.NextLevel();
         }
     }
-    public void Reset(){
-       Restart.SetActive(true);
-    }
-    public void YesReset(){
-      RestartGame();
 
-    }
-    public void NoReset(){
-      Restart.SetActive(false);
+    public void OnClickRestart()
+    {
+        if (LevelManager.Instance != null)
+        {
+            LevelManager.Instance.RestartCurrentLevel();
+        }
     }
 
+    public void OpenResetDialog()
+    {
+        if (resetDialog != null) resetDialog.SetActive(true);
+    }
+
+    public void CloseResetDialog()
+    {
+        if (resetDialog != null) resetDialog.SetActive(false);
+    }
 }

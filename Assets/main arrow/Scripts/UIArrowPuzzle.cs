@@ -18,7 +18,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     public float moveSpeed = 12f;
 
     [Header("Color Settings")]
-    [Tooltip("স্বাভাবিক অবস্থায় অ্যারো ও লাইনের রঙ")]
+    [Tooltip("স্বাভাবিক অবস্থায় অ্যারো ও লাইনের রঙ")]
     public Color normalColor = Color.black;
 
     [Tooltip("বাধা পেলে অ্যারো ও লাইনের রঙ")]
@@ -40,7 +40,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
     private bool isMoving = false;
     private bool isBlockedSequence = false;
-   [HideInInspector] public bool isClearing = false;
+    [HideInInspector] public bool isClearing = false;
 
     private float totalPathLength = 0f;
     private float distanceTraveled = 0f;
@@ -58,6 +58,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
     void OnEnable()
     {
+        allActiveArrows.RemoveAll(a => a == null);
         if (!allActiveArrows.Contains(this))
             allActiveArrows.Add(this);
     }
@@ -72,6 +73,13 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         arrowRect = GetComponent<RectTransform>();
         arrowImage = GetComponent<Image>();
         mainCam = Camera.main;
+
+        // অটোমেটিক নিজস্ব LineRenderer ডিটেক্ট করা
+        if (lineRenderer == null)
+        {
+            lineRenderer = GetComponent<LineRenderer>();
+            if (lineRenderer == null) lineRenderer = GetComponentInChildren<LineRenderer>();
+        }
     }
 
     void Start()
@@ -88,6 +96,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     {
         if (arrowRect == null) arrowRect = GetComponent<RectTransform>();
         if (arrowImage == null) arrowImage = GetComponent<Image>();
+        if (lineRenderer == null) lineRenderer = GetComponent<LineRenderer>();
         if (mainCam == null) mainCam = Camera.main;
         SetupArrowPuzzle();
     }
@@ -174,10 +183,8 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
     public void StartMovement()
     {
-        // গেম ওভার হয়ে গেলে কোনো অ্যারো আর ক্লিক নেবে না
         if (LifeManager.Instance != null && LifeManager.Instance.isGameOver) return;
-
-        if (isMoving || isBlockedSequence || !Application.isPlaying || waypoints.Count < 2) return;
+        if (isMoving || isBlockedSequence || !Application.isPlaying || waypoints == null || waypoints.Count < 2) return;
 
         ClearClickProxies();
 
@@ -197,6 +204,9 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         hitDistance = float.MaxValue;
         bool blocked = false;
 
+        if (waypoints == null || waypoints.Count == 0 || waypoints[waypoints.Count - 1] == null)
+            return false;
+
         Vector2 rayOrigin = waypoints[waypoints.Count - 1].position;
         Vector2 rayDir = exitVector.normalized;
 
@@ -206,9 +216,13 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         float minDetectDist = gridStep * 0.15f;
         float maxDetectDist = gridStep * 20f;
 
+        // লিস্টের মৃত/ডিলিট হওয়া অ্যারো পরিষ্কার করা
+        allActiveArrows.RemoveAll(a => a == null);
+
         foreach (var other in allActiveArrows)
         {
             if (other == null || other == this || other.isClearing || !other.gameObject.activeInHierarchy) continue;
+            if (other.waypoints == null) continue;
 
             for (int i = 0; i < other.waypoints.Count - 1; i++)
             {
@@ -295,7 +309,6 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
         float targetBump = Mathf.Clamp(hitDist - (gridStep * 0.4f), gridStep * 0.15f, gridStep * 0.55f);
 
-        // ১. বাধার দিকে এগিয়ে যাওয়া
         float bumpDuration = 0.12f;
         float elapsed = 0f;
         while (elapsed < bumpDuration)
@@ -310,16 +323,13 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
             yield return null;
         }
 
-        // ধাক্কা খাওয়ার সাথে সাথে লাইফ কাটা
         if (LifeManager.Instance != null)
         {
             LifeManager.Instance.LoseLife();
         }
 
-        // ২. অ্যারো হেড এবং লাইন দুটোকেই একসাথে লাল করা
         SetArrowColor(blockedColor);
 
-        // ৩. ঝাঁকুনি (Shake)
         Vector3 basePos = arrowRect.position;
         Vector3 perpDir = new Vector3(-exitVector.y, exitVector.x, 0f);
         float shakeDuration = 0.22f;
@@ -335,7 +345,6 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
         yield return new WaitForSeconds(0.04f);
 
-        // ৪. স্মুথলি পিছিয়ে আগের জায়গায় ফিরে আসা
         float returnDuration = 0.18f;
         elapsed = 0f;
         while (elapsed < returnDuration)
@@ -350,7 +359,6 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
             yield return null;
         }
 
-        // ৫. আসল কালো রঙ ফিরিয়ে আনা
         distanceTraveled = 0f;
         SetArrowColor(normalColor);
         arrowRect.position = waypoints[waypoints.Count - 1].position;
@@ -358,7 +366,6 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
         isBlockedSequence = false;
 
-        // গেম ওভার না হলে পুনরায় ক্লিক নেওয়ার সুবিধা চালু করা
         if (LifeManager.Instance == null || !LifeManager.Instance.isGameOver)
         {
             CreateLineClickColliders();
@@ -377,7 +384,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
             lineRenderer.startColor = col;
             lineRenderer.endColor = col;
 
-            if (Application.isPlaying && lineRenderer.material != null && lineRenderer.material.HasProperty("_Color"))
+            if (Application.isPlaying && lineRenderer.sharedMaterial != null && lineRenderer.sharedMaterial.HasProperty("_Color"))
             {
                 lineRenderer.material.color = col;
             }
@@ -458,7 +465,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     void CreateLineClickColliders()
     {
         ClearClickProxies();
-        if (waypoints == null || waypoints.Count < 2 || arrowRect.parent == null) return;
+        if (waypoints == null || waypoints.Count < 2 || arrowRect == null || arrowRect.parent == null) return;
 
         for (int i = 0; i < waypoints.Count - 1; i++)
         {
@@ -493,26 +500,28 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
     void ClearClickProxies()
     {
-        for (int i = 0; i < clickProxies.Count; i++)
+        if (clickProxies != null)
         {
-            if (clickProxies[i] != null) Destroy(clickProxies[i]);
+            for (int i = 0; i < clickProxies.Count; i++)
+            {
+                if (clickProxies[i] != null) Destroy(clickProxies[i]);
+            }
+            clickProxies.Clear();
         }
-        clickProxies.Clear();
     }
 
-   void CheckOffScreenAndDestroy()
+    void CheckOffScreenAndDestroy()
     {
         if (mainCam == null) mainCam = Camera.main;
         Vector3 screenPos = RectTransformUtility.WorldToScreenPoint(mainCam, arrowRect.position);
 
-        // লেজ ট্র্যাক পার হওয়ার পর স্ক্রিন ছাড়িয়ে গেলেই সাথে সাথে ডিলিট হবে
         if (distanceTraveled > totalPathLength)
         {
             if (screenPos.x < -80 || screenPos.x > Screen.width + 80 ||
                 screenPos.y < -80 || screenPos.y > Screen.height + 80)
             {
                 allActiveArrows.Remove(this);
-                if (lineRenderer != null) Destroy(lineRenderer.gameObject);
+                // 💥 LineRenderer আলাদাভাবে ডেস্ট্রয় না করে পুরো অবজেক্ট ক্লিনআপ করা
                 Destroy(gameObject);
             }
         }
