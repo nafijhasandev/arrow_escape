@@ -27,7 +27,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     
     public float lineWidth = 0.25f;
 
-    [Header("Touch Settings")]
+   
     public float lineClickWidth = 70f;
 
     [Header("Path Settings")]
