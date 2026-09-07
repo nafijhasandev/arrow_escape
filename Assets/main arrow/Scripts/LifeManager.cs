@@ -134,7 +134,7 @@ public class LifeManager : MonoBehaviour
         }
     }
 
-    // বাটন ইভেন্ট হ্যান্ডলার
+    
     public void OnClickNextLevel()
     {
         if (LevelManager.Instance != null)
