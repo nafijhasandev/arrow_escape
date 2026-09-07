@@ -12,14 +12,14 @@ public class LifeManager : MonoBehaviour
     public int maxLives = 3;
     private int currentLives;
 
-    [Header("UI References")]
-    [Tooltip("৩টি লাভ ইমেজের GameObject এখানে ক্রমানুসারে টেনে দিন")]
+    
+   
     public List<GameObject> heartObjects = new List<GameObject>();
 
-    [Tooltip("Game Over Panel GameObject")]
+   
     public GameObject gameOverPanel;
 
-    [Tooltip("Win / Victory Panel GameObject")]
+   
     public GameObject winPanel;
 
     [Tooltip("বোর্ড অবজেক্ট (ঐচ্ছিক)")]
@@ -132,12 +132,12 @@ public class LifeManager : MonoBehaviour
         }
     }
 
-    // 💥 সুপার ফাস্ট উইন: শেষ অ্যারো স্ক্রিনের সীমানা পার হওয়ার সাথে সাথেই প্যানেল ওপেন হবে
+  
     IEnumerator TriggerFastWinRoutine()
     {
         isGameWon = true;
 
-        // শেষ অ্যারোটি স্ক্রিন ছাড়ার ঠিক ০.২৫ সেকেন্ডের মাথায় উইন প্যানেল আসবে
+      
         yield return new WaitForSeconds(0.25f);
 
         if (gameBoard != null) gameBoard.SetActive(false);
