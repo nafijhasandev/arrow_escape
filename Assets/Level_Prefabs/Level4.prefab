@@ -3234,9 +3234,17 @@ PrefabInstance:
       value: -180
       objectReference: {fileID: 0}
     - target: {fileID: 1765700969419968032, guid: 0d75a0e129890084c8345af7f551b514, type: 3}
+      propertyPath: m_SortingLayer
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1765700969419968032, guid: 0d75a0e129890084c8345af7f551b514, type: 3}
       propertyPath: m_Positions.Array.size
       value: 3
       objectReference: {fileID: 0}
+    - target: {fileID: 1765700969419968032, guid: 0d75a0e129890084c8345af7f551b514, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: dd1a4fca70fee034183f020b719a0fc4, type: 2}
     - target: {fileID: 1765700969419968032, guid: 0d75a0e129890084c8345af7f551b514, type: 3}
       propertyPath: m_Positions.Array.data[0].x
       value: 271
