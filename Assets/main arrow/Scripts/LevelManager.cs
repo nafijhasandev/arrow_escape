@@ -14,7 +14,7 @@ public class LevelManager : MonoBehaviour
     public Transform levelContainer;
 
     [Header("UI Display")]
-    public TextMeshProUGUI levelText; // 💥 Text-এর বদলে TextMeshProUGUI ব্যবহার করা হয়েছে
+    public TextMeshProUGUI levelText;
 
     private int currentLevelIndex = 0;
     private GameObject currentLevelInstance;
