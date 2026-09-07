@@ -33,7 +33,7 @@ public class LifeManager : MonoBehaviour
         }
     }
 
-    // প্রতিবার নতুন লেভেল বা রিস্টার্টে LevelManager এটি কল করবে
+    
     public void OnLevelLoaded()
     {
         currentLives = maxLives;
