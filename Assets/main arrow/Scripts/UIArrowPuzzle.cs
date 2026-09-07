@@ -24,7 +24,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     [Tooltip("বাধা পেলে অ্যারো ও লাইনের রঙ")]
     public Color blockedColor = new Color(0.95f, 0.22f, 0.22f, 1f);
 
-    [Header("Line Appearance")]
+    
     public float lineWidth = 0.25f;
 
     [Header("Touch Settings")]
