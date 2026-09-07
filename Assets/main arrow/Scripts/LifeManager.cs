@@ -38,7 +38,7 @@ public class LifeManager : MonoBehaviour
 
     void Start()
     {
-        // গেম শুরুর সময় সব প্যানেল বন্ধ রাখা
+        
         if (resetDialog != null) resetDialog.SetActive(false);
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
