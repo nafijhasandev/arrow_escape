@@ -18,7 +18,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     public float moveSpeed = 12f;
 
     [Header("Color Settings")]
-    [Tooltip("স্বাভাবিক অবস্থায় অ্যারো ও লাইনের রঙ")]
+    
     public Color normalColor = Color.black;
 
     [Tooltip("বাধা পেলে অ্যারো ও লাইনের রঙ")]
