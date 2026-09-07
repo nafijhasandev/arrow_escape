@@ -1,6 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro; // 💥 TMP সাপোর্ট করার জন্য এটি যুক্ত করা হয়েছে
+using TMPro; 
 using System.Collections.Generic;
 
 public class LevelManager : MonoBehaviour
