@@ -216,7 +216,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         float minDetectDist = gridStep * 0.15f;
         float maxDetectDist = gridStep * 20f;
 
-        // লিস্টের মৃত/ডিলিট হওয়া অ্যারো পরিষ্কার করা
+      
         allActiveArrows.RemoveAll(a => a == null);
 
         foreach (var other in allActiveArrows)
