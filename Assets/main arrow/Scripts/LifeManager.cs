@@ -22,7 +22,7 @@ public class LifeManager : MonoBehaviour
    
     public GameObject winPanel;
 
-    [Tooltip("বোর্ড অবজেক্ট (ঐচ্ছিক)")]
+    [Tooltip("বোর্ড অবজেক্ট (ঐচ্ছিক)ok")]
     public GameObject gameBoard;
 
     [HideInInspector]
@@ -32,7 +32,9 @@ public class LifeManager : MonoBehaviour
     public bool isGameWon = false;
 
     private bool hasGameStarted = false;
-    
+    public GameObject Restart;
+  
+
 
     void Awake()
     {
@@ -54,17 +56,19 @@ public class LifeManager : MonoBehaviour
         if (winPanel != null) winPanel.SetActive(false);
 
         StartCoroutine(InitGameStart());
+        Restart.SetActive(false);
     }
 
     IEnumerator InitGameStart()
     {
         yield return new WaitForSeconds(0.2f);
+
         hasGameStarted = true;
     }
 
     void Update()
     {
-       
+      
         if (hasGameStarted && !isGameOver && !isGameWon)
         {
             if (CheckAllArrowsCleared())
@@ -167,4 +171,15 @@ public class LifeManager : MonoBehaviour
             RestartGame();
         }
     }
+    public void Reset(){
+       Restart.SetActive(true);
+    }
+    public void YesReset(){
+      RestartGame();
+
+    }
+    public void NoReset(){
+      Restart.SetActive(false);
+    }
+
 }
