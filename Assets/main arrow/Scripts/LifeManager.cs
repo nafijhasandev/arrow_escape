@@ -32,7 +32,7 @@ public class LifeManager : MonoBehaviour
             Destroy(gameObject);
         }
 
-        // গেম চালু হওয়া মাত্রই রিসেট প্যানেল বন্ধ নিশ্চিত করা
+       
         if (resetDialog != null) resetDialog.SetActive(false);
     }
 
