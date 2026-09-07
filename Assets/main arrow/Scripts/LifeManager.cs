@@ -32,6 +32,7 @@ public class LifeManager : MonoBehaviour
     public bool isGameWon = false;
 
     private bool hasGameStarted = false;
+    
 
     void Awake()
     {
@@ -63,7 +64,7 @@ public class LifeManager : MonoBehaviour
 
     void Update()
     {
-        // সব অ্যারো বের হওয়া শুরু করলেই সাথে সাথে উইন ট্রিগার হবে
+       
         if (hasGameStarted && !isGameOver && !isGameWon)
         {
             if (CheckAllArrowsCleared())
