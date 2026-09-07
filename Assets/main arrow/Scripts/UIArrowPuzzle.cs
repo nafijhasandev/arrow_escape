@@ -22,7 +22,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     public Color normalColor = Color.black;
 
     [Tooltip("বাধা পেলে অ্যারো ও লাইনের রঙ")]
-    public Color blockedColor = new Color(0.95f, 0.22f, 0.22f, 1f);
+    public Color blockedColor = new Color(0.95f, 0.25f, 0.22f, 1f);
 
     
     public float lineWidth = 0.25f;
