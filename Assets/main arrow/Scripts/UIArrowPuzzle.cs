@@ -14,7 +14,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     [Header("Direction Settings")]
     public MoveDirection moveDirection = MoveDirection.Up;
 
-    [Header("Movement Settings")]
+   
     public float moveSpeed = 12f;
 
     [Header("Color Settings")]
