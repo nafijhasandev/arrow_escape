@@ -21,7 +21,7 @@ public class LifeManager : MonoBehaviour
     [HideInInspector] public bool isGameWon = false;
     private bool hasGameStarted = false;
 
-    void Awake()
+   void Awake()
     {
         if (Instance == null)
         {
@@ -31,6 +31,17 @@ public class LifeManager : MonoBehaviour
         {
             Destroy(gameObject);
         }
+
+        // গেম চালু হওয়া মাত্রই রিসেট প্যানেল বন্ধ নিশ্চিত করা
+        if (resetDialog != null) resetDialog.SetActive(false);
+    }
+
+    void Start()
+    {
+        // গেম শুরুর সময় সব প্যানেল বন্ধ রাখা
+        if (resetDialog != null) resetDialog.SetActive(false);
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        if (winPanel != null) winPanel.SetActive(false);
     }
 
     
