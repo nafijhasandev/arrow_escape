@@ -65,6 +65,9 @@ internal sealed class CampaignHud
     private TextMeshProUGUI resultTitle;
     private TextMeshProUGUI resultText;
     private TextMeshProUGUI resultAction;
+    private RectTransform restartCard;
+    private TextMeshProUGUI restartLevel;
+    private float restartTime;
     private RectTransform successMark;
     private RectTransform failureMark;
     private Button lobbyResultButton;
@@ -110,7 +113,9 @@ internal sealed class CampaignHud
 
         RectTransform modal = Node("Restart prompt", root);
         Stretch(modal);
-        Fill(modal, new Color32(21, 31, 64, 180)).raycastTarget = true;
+        Color shade = Ink;
+        shade.a = 0.64f;
+        Fill(modal, shade).raycastTarget = true;
         overlay = modal.gameObject.AddComponent<CanvasGroup>();
         modalSafe = Node("Safe area", modal);
         modalStage = Center(modalSafe, "Prompt layout", Width, Height);
@@ -235,13 +240,24 @@ internal sealed class CampaignHud
 
     private void BuildRestart(Transform parent)
     {
-        RectTransform card = ui.Box(parent, "Restart card", 62f, 322f, 596f, 316f, Paper);
-        ui.Label(card, "Restart title", "Restart level?", 43f, Ink, 22f, 34f, 552f, 63f);
-        var detail = ui.Label(card, "Restart detail", "Restore all arrows and lives on this board.", 26f, Muted,
-            40f, 105f, 516f, 66f, false);
+        restartCard = ui.Box(parent, "Restart card", 60f, 254f, 600f, 452f, Paper);
+        restartCard.pivot = Vector2.one * 0.5f;
+        restartCard.anchoredPosition = new Vector2(Width * 0.5f, -Height * 0.5f);
+        RectTransform icon = ui.Box(restartCard, "Restart symbol", 254f, 28f, 92f, 92f, CampaignPalette.Amber);
+        ui.Bar(icon, 45f, 65f, 36f, 5f, 0f, Ink);
+        ui.Bar(icon, 63f, 50f, 31f, 5f, 90f, Ink);
+        ui.Bar(icon, 48f, 35f, 31f, 5f, 0f, Ink);
+        ui.Bar(icon, 39f, 30f, 15f, 5f, 42f, Ink);
+        ui.Bar(icon, 39f, 40f, 15f, 5f, -42f, Ink);
+
+        restartLevel = ui.Label(restartCard, "Restart level number", "", 22f, Muted, 48f, 132f, 504f, 37f, false);
+        ui.Label(restartCard, "Restart title", "Restart this puzzle?", 43f, Ink, 24f, 170f, 552f, 63f);
+        var detail = ui.Label(restartCard, "Restart detail", "Restore all arrows and lives on this level.", 24f, Muted,
+            40f, 233f, 520f, 60f, false);
         detail.textWrappingMode = TextWrappingModes.Normal;
-        ui.Button(card, "Cancel restart", "Cancel", 27f, 217f, 263f, 67f, SoftBlue, Ink, manager.CloseRestart, out _);
-        ui.Button(card, "Confirm restart", "Restart", 306f, 217f, 263f, 67f, Ink, Paper, manager.RestartCurrentLevel, out _);
+        ui.Box(restartCard, "Restart divider", 29f, 321f, 542f, 2f, Divider, false);
+        ui.Button(restartCard, "Cancel restart", "Keep playing", 29f, 348f, 261f, 67f, SoftBlue, Ink, manager.CloseRestart, out _);
+        ui.Button(restartCard, "Confirm restart", "Restart", 310f, 348f, 261f, 67f, Ink, Paper, manager.RestartCurrentLevel, out _);
     }
 
     public void ShowTitle() => Display(titleScreen);
@@ -321,7 +337,10 @@ internal sealed class CampaignHud
     public void ShowRestart()
     {
         gameScreen.interactable = false;
-        overlay.alpha = 0.60f;
+        gameScreen.blocksRaycasts = false;
+        restartLevel.text = gameLevel.text;
+        restartTime = 0f;
+        AnimateRestart();
         overlay.gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(null);
     }
@@ -330,6 +349,7 @@ internal sealed class CampaignHud
     {
         overlay.gameObject.SetActive(false);
         gameScreen.interactable = true;
+        gameScreen.blocksRaycasts = true;
     }
 
     private void Display(CanvasGroup screen)
@@ -414,14 +434,26 @@ internal sealed class CampaignHud
             SetProgress(boardProgress, shownProgress);
         }
 
-        if (IsModalOpen && overlay.alpha < 1f)
-            overlay.alpha = Mathf.MoveTowards(overlay.alpha, 1f, delta * 5f);
+        if (IsModalOpen && restartTime < 0.23f)
+        {
+            restartTime = Mathf.Min(0.23f, restartTime + delta);
+            AnimateRestart();
+        }
 
         if (showingHint != Board.HasHint)
         {
             showingHint = Board.HasHint;
             guide.text = showingHint ? "The amber arrow has a clear exit." : levelGuide;
         }
+    }
+
+    private void AnimateRestart()
+    {
+        float progress = Mathf.SmoothStep(0f, 1f, restartTime / 0.23f);
+        float scale = Mathf.Lerp(0.94f, 1f, progress);
+        overlay.alpha = Mathf.Lerp(0.62f, 1f, progress);
+        restartCard.localScale = new Vector3(scale, scale, 1f);
+        restartCard.anchoredPosition = new Vector2(Width * 0.5f, -Height * 0.5f - 18f * (1f - progress));
     }
 
     public void Dispose() => ui.Dispose();
