@@ -61,137 +61,157 @@ internal static class ArrowCampaign
         }
 
         int chapter = index / ChapterSize;
-        int width = 7 + chapter + (index % 4 == 0 ? 1 : 0);
-        int height = 8 + chapter + index % 3;
-        int target = 5 + index / 5;
+        int width = 7 + chapter * 2 + index % 3;
+        int height = 8 + chapter * 2 + index % 2;
+        int target = 6 + index / 5;
         var random = new LayoutRandom(unchecked(0x7F4A7C15u + (uint)index * 0x9E3779B9u));
         var paths = new List<ArrowPath>(target);
         var grid = new ArrowLevel(width, height, Array.Empty<ArrowPath>());
-        int[] occupied = grid.CreateOccupancy();
-        var candidate = new GridCell[8];
-        var best = new GridCell[8];
-        var exitPressure = new int[occupied.Length];
-
-        // Each inserted path can exit past the earlier paths. Reversing insertion order solves the board.
-        while (paths.Count < target)
+        var unused = new bool[width * height];
+        int remaining = 0;
+        for (int y = 0; y < height; y++)
         {
-            Array.Clear(exitPressure, 0, exitPressure.Length);
-            foreach (ArrowPath path in paths)
+            for (int x = 0; x < width; x++)
             {
-                if (grid.FindBlocker(path, occupied, out _) >= 0)
+                if (!InsideOutline(x, y, width, height, index))
                     continue;
 
-                for (GridCell cell = path.Head + path.Direction; grid.Contains(cell); cell += path.Direction)
-                    exitPressure[grid.Offset(cell)]++;
+                unused[y * width + x] = true;
+                remaining++;
+            }
+        }
+
+        const int maxLength = 36;
+        var candidate = new GridCell[maxLength];
+        var best = new GridCell[maxLength];
+        var exits = new List<(GridCell Head, GridCell Direction)>(2 * (width + height));
+
+        // Trace from an exposed head into the unused area. Every arrow can exit in the order it was traced.
+        while (remaining >= 2)
+        {
+            exits.Clear();
+            foreach (GridCell direction in Directions)
+            {
+                int lines = direction.X == 0 ? width : height;
+                for (int line = 0; line < lines; line++)
+                {
+                    GridCell head = direction.X == 0
+                        ? new GridCell(line, direction.Y > 0 ? height - 1 : 0)
+                        : new GridCell(direction.X > 0 ? width - 1 : 0, line);
+                    while (grid.Contains(head) && !Free(head))
+                        head -= direction;
+
+                    if (Free(head - direction))
+                        exits.Add((head, direction));
+                }
             }
 
+            if (exits.Count == 0)
+                break;
+
+            int average = Math.Clamp(remaining / Math.Max(1, target - paths.Count), 4, maxLength);
             int bestLength = 0;
             int bestScore = int.MinValue;
-            for (int attempt = 0; attempt < 80; attempt++)
+            for (int attempt = 0; attempt < 64; attempt++)
             {
-                GridCell head = new GridCell(random.Next(width), random.Next(height));
-                GridCell heading = Directions[random.Next(4)];
-                GridCell neck = head - heading;
-                if (!Free(head) || !Free(neck) || !ExitOpen(head, heading))
-                    continue;
+                var exit = exits[random.Next(exits.Count)];
+                candidate[0] = exit.Head;
+                candidate[1] = exit.Head - exit.Direction;
+                unused[grid.Offset(candidate[0])] = unused[grid.Offset(candidate[1])] = false;
 
-                candidate[0] = head;
-                candidate[1] = neck;
+                int limit = Math.Clamp(average + random.Next(9) - 4, 3, maxLength);
                 int length = 2;
-                int desiredLength = 3 + random.Next(2 + chapter / 2);
-                int bends = 0;
-                while (length < desiredLength)
+                while (length < limit)
                 {
-                    GridCell previous = candidate[length - 1];
-                    GridCell lastStep = previous - candidate[length - 2];
-                    int firstDirection = random.Next(4);
-                    GridCell next = previous;
-                    for (int offset = 0; offset < 4; offset++)
+                    GridCell current = candidate[length - 1];
+                    GridCell lastStep = current - candidate[length - 2];
+                    GridCell next = current;
+                    int bestStepScore = int.MinValue;
+                    foreach (GridCell step in Directions)
                     {
-                        GridCell option = previous + Directions[(firstDirection + offset) % 4];
-                        if (!Free(option) || OnExitRay(option, head, heading) ||
-                            Array.IndexOf(candidate, option, 0, length) >= 0)
+                        GridCell option = current + step;
+                        if (!Free(option))
                             continue;
 
-                        next = option;
-                        break;
+                        int score = random.Next(17) + (step.Equals(lastStep) ? 15 : 0) + (3 - NeighborCount(option)) * 6;
+                        if (score > bestStepScore)
+                        {
+                            bestStepScore = score;
+                            next = option;
+                        }
                     }
 
-                    if (next.Equals(previous))
+                    if (next.Equals(current))
                         break;
 
-                    if (!(next - previous).Equals(lastStep))
-                        bends++;
-
+                    unused[grid.Offset(next)] = false;
                     candidate[length++] = next;
                 }
 
-                int pressure = 0;
-                for (int cell = 0; cell < length; cell++)
-                    pressure += exitPressure[grid.Offset(candidate[cell])];
-
-                int score = random.Next(24) + length * 4 + bends * 3 + Math.Min(pressure, 4) * (4 + chapter);
-                if (score <= bestScore)
-                    continue;
-
-                bestScore = score;
-                bestLength = length;
-                Array.Copy(candidate, best, length);
-            }
-
-            if (bestLength == 0)
-            {
-                // Scan every slot when the remaining open space is too sparse for random sampling.
-                for (int cell = 0; cell < occupied.Length && bestLength == 0; cell++)
+                int isolated = 0;
+                for (int i = 0; i < length; i++)
                 {
-                    GridCell head = new GridCell(cell % width, cell / width);
-                    foreach (GridCell heading in Directions)
+                    foreach (GridCell step in Directions)
                     {
-                        GridCell neck = head - heading;
-                        if (!Free(head) || !Free(neck) || !ExitOpen(head, heading))
-                            continue;
-
-                        best[0] = head;
-                        best[1] = neck;
-                        bestLength = 2;
-                        break;
+                        GridCell neighbor = candidate[i] + step;
+                        if (Free(neighbor) && NeighborCount(neighbor) == 0)
+                            isolated++;
                     }
                 }
-            }
 
-            if (bestLength == 0)
-                break;
+                for (int i = 0; i < length; i++)
+                    unused[grid.Offset(candidate[i])] = true;
+
+                int pathScore = length * 8 - Math.Abs(length - average) * 3 - isolated * 17 + random.Next(18);
+                if (pathScore > bestScore)
+                {
+                    bestScore = pathScore;
+                    bestLength = length;
+                    Array.Copy(candidate, best, length);
+                }
+            }
 
             var cells = new GridCell[bestLength];
             for (int i = 0; i < bestLength; i++)
             {
                 cells[i] = best[bestLength - i - 1];
-                occupied[grid.Offset(cells[i])] = paths.Count;
+                unused[grid.Offset(cells[i])] = false;
             }
 
+            remaining -= bestLength;
             paths.Add(new ArrowPath(cells, random.Next(4)));
         }
 
         return new ArrowLevel(width, height, paths.ToArray());
 
-        bool Free(GridCell cell) => grid.Contains(cell) && occupied[grid.Offset(cell)] < 0;
+        bool Free(GridCell cell) => grid.Contains(cell) && unused[grid.Offset(cell)];
 
-        bool ExitOpen(GridCell head, GridCell heading)
+        int NeighborCount(GridCell cell)
         {
-            for (GridCell cell = head + heading; grid.Contains(cell); cell += heading)
+            int count = 0;
+            foreach (GridCell step in Directions)
             {
-                if (occupied[grid.Offset(cell)] >= 0)
-                    return false;
+                if (Free(cell + step))
+                    count++;
             }
 
-            return true;
+            return count;
         }
     }
 
-    private static bool OnExitRay(GridCell cell, GridCell head, GridCell heading)
+    private static bool InsideOutline(int x, int y, int width, int height, int level)
     {
-        GridCell offset = cell - head;
-        return offset.X * heading.Y == offset.Y * heading.X && offset.X * heading.X + offset.Y * heading.Y > 0;
+        int style = level % 5;
+        int edgeX = Math.Min(x, width - 1 - x);
+        int edgeY = Math.Min(y, height - 1 - y);
+        int corner = style == 1 ? width / 5 : style == 3 ? width / 8 : 0;
+        if (edgeX + edgeY < corner)
+            return false;
+
+        if (style == 2 && edgeX < width / 7)
+            return y < height / 3 || y >= height / 2;
+
+        return true;
     }
 
     private static ArrowPath Path(int color, params int[] coordinates)
