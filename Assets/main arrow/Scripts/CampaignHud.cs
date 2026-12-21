@@ -32,6 +32,7 @@ internal sealed class CampaignHud
     private readonly CanvasGroup overlay;
     private readonly CanvasGroup titleScreen;
     private readonly CanvasGroup lobbyScreen;
+    private readonly CanvasGroup catalogScreen;
     private readonly CanvasGroup gameScreen;
     private readonly CanvasGroup resultScreen;
     private readonly Image[] lifeMarkers = new Image[LevelManager.CampaignLives];
@@ -95,10 +96,12 @@ internal sealed class CampaignHud
         stage = Center(safe, "Screen layout", Width, Height);
         titleScreen = CreateScreen("Start screen");
         lobbyScreen = CreateScreen("Campaign lobby");
+        catalogScreen = CreateScreen("Level browser");
         gameScreen = CreateScreen("Puzzle screen");
         resultScreen = CreateScreen("Result screen");
         playControls = CampaignHome.Build(titleScreen.transform, ui, icon, manager.OpenLobby);
         BuildLobby(lobbyScreen.transform);
+        BuildCatalog(catalogScreen.transform);
         BuildGame(gameScreen.transform);
         BuildResult(resultScreen.transform);
 
@@ -126,7 +129,17 @@ internal sealed class CampaignHud
         campaignCount = ui.Label(hero, "Campaign progress label", "", 23f, SoftBlue, 28f, 137f, 600f, 36f, false, true);
         campaignProgress = ProgressBar(hero, "Campaign progress", 28f, 184f, 600f, 8f, Blue, Mint);
 
-        RectTransform catalog = ui.Box(parent, "Level catalog", 32f, 353f, 656f, 546f, Paper);
+        ui.Button(parent, "Open level browser", "Browse levels", 222f, 394f, 276f, 63f, SoftBlue, Ink,
+            () => Display(catalogScreen), out _);
+    }
+
+    private void BuildCatalog(Transform parent)
+    {
+        ui.Button(parent, "Close level browser", "Lobby", 32f, 28f, 128f, 59f, Paper, Ink,
+            () => Display(lobbyScreen), out _);
+        ui.Label(parent, "Catalog title", "Levels", 42f, Ink, 172f, 26f, 376f, 65f);
+
+        RectTransform catalog = ui.Box(parent, "Level catalog", 32f, 139f, 656f, 546f, Paper);
         chapterTitle = ui.Label(catalog, "Chapter name", "", 33f, Ink, 24f, 22f, 608f, 51f, true, true);
         for (int i = 0; i < levelButtons.Length; i++)
         {
@@ -303,6 +316,7 @@ internal sealed class CampaignHud
         EventSystem.current?.SetSelectedGameObject(null);
         titleScreen.gameObject.SetActive(screen == titleScreen);
         lobbyScreen.gameObject.SetActive(screen == lobbyScreen);
+        catalogScreen.gameObject.SetActive(screen == catalogScreen);
         gameScreen.gameObject.SetActive(screen == gameScreen);
         resultScreen.gameObject.SetActive(screen == resultScreen);
         visible = screen;
