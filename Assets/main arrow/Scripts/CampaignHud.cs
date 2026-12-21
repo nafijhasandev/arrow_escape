@@ -40,6 +40,9 @@ internal sealed class CampaignHud
     private readonly TextMeshProUGUI[] levelNumbers = new TextMeshProUGUI[ArrowCampaign.ChapterSize];
 
     private CanvasGroup visible;
+    private ArrowBoard lobbyPreview;
+    private CampaignButton lobbyPlay;
+    private float lobbyTime;
     private TextMeshProUGUI resumeChapter;
     private TextMeshProUGUI resumeLevel;
     private TextMeshProUGUI continueLabel;
@@ -118,18 +121,36 @@ internal sealed class CampaignHud
 
     private void BuildLobby(Transform parent)
     {
-        ui.Button(parent, "Back to start", "Title", 32f, 28f, 128f, 59f, Paper, Ink, manager.OpenTitle, out _);
-        ui.Label(parent, "Lobby title", "Campaign", 42f, Ink, 172f, 26f, 376f, 65f);
-        ui.Button(parent, "Sound toggle", "Sound on", 555f, 28f, 133f, 59f, Paper, Ink, manager.ToggleSound, out soundLabel);
+        ui.Button(parent, "Back to start", "Home", 32f, 33f, 110f, 51f, Paper, Ink, manager.OpenTitle, out _);
+        ui.Label(parent, "Lobby title", CampaignHome.Title, 35f, Ink, 150f, 27f, 410f, 65f);
+        ui.Button(parent, "Sound toggle", "Sound on", 554f, 33f, 134f, 51f, Paper, Ink, manager.ToggleSound, out soundLabel);
 
-        RectTransform hero = ui.Box(parent, "Continue card", 32f, 114f, 656f, 215f, Ink);
-        resumeChapter = ui.Label(hero, "Current chapter", "", 23f, Mint, 28f, 21f, 600f, 36f, true, true);
-        resumeLevel = ui.Label(hero, "Continue level", "", 53f, Paper, 25f, 58f, 401f, 67f, true, true);
-        ui.Button(hero, "Continue campaign", "Continue", 424f, 63f, 204f, 63f, Mint, Ink, manager.ContinueCampaign, out continueLabel);
-        campaignCount = ui.Label(hero, "Campaign progress label", "", 23f, SoftBlue, 28f, 137f, 600f, 36f, false, true);
-        campaignProgress = ProgressBar(hero, "Campaign progress", 28f, 184f, 600f, 8f, Blue, Mint);
+        ui.Box(parent, "Puzzle card shadow", 38f, 139f, 644f, 347f, Divider);
+        RectTransform hero = ui.Box(parent, "Next puzzle", 38f, 128f, 644f, 347f, Ink);
+        resumeChapter = ui.Label(hero, "Current chapter", "", 22f, Mint, 25f, 17f, 590f, 33f, true, true);
+        resumeLevel = ui.Label(hero, "Continue level", "", 45f, Paper, 23f, 48f, 598f, 61f, true, true);
 
-        ui.Button(parent, "Open level browser", "Browse levels", 222f, 394f, 276f, 63f, SoftBlue, Ink,
+        RectTransform aperture = ui.Box(hero, "Playable maze preview", 13f, 115f, 618f, 219f, Paper);
+        aperture.gameObject.AddComponent<RectMask2D>();
+        RectTransform maze = Node("Lobby arrows", aperture);
+        Stretch(maze);
+        lobbyPreview = maze.gameObject.AddComponent<ArrowBoard>();
+        lobbyPreview.raycastTarget = false;
+        lobbyPreview.IsPreview = true;
+        lobbyPreview.SetGridVisible(true);
+
+        ui.Box(parent, "Play shadow", 190f, 537f, 340f, 75f, Divider);
+        lobbyPlay = (CampaignButton)ui.Button(parent, "Continue campaign", "Play", 190f, 526f, 340f, 75f,
+            Mint, Ink, manager.ContinueCampaign, out continueLabel);
+        var playRect = (RectTransform)lobbyPlay.transform;
+        playRect.pivot = Vector2.one * 0.5f;
+        playRect.anchoredPosition = new Vector2(360f, -563.5f);
+        ui.Bar(playRect, 287f, 32f, 15f, 3.5f, -45f, Ink);
+        ui.Bar(playRect, 287f, 42f, 15f, 3.5f, 45f, Ink);
+
+        campaignCount = ui.Label(parent, "Campaign progress label", "", 22f, Muted, 91f, 659f, 538f, 39f, false);
+        campaignProgress = ProgressBar(parent, "Campaign progress", 120f, 710f, 480f, 5f, Divider, Teal);
+        ui.Button(parent, "Open level browser", "Browse levels", 232f, 777f, 256f, 63f, Paper, Ink,
             () => Display(catalogScreen), out _);
     }
 
@@ -233,7 +254,8 @@ internal sealed class CampaignHud
         page = resume / ArrowCampaign.ChapterSize;
         resumeChapter.text = ArrowCampaign.ChapterName(resume);
         resumeLevel.text = $"Level {resume + 1:000}";
-        continueLabel.text = paused ? "Resume" : cleared == 0 ? "Play" : cleared == ArrowCampaign.LevelCount ? "Play again" : "Continue";
+        continueLabel.text = paused ? "Resume" : cleared == ArrowCampaign.LevelCount ? "Play again" : "Play";
+        lobbyPreview.Load(ArrowCampaign.Create(resume), showImmediately: true);
         campaignCount.text = $"{cleared} of {ArrowCampaign.LevelCount} levels cleared";
         SetProgress(campaignProgress, (float)cleared / ArrowCampaign.LevelCount);
         UpdateChapter();
@@ -321,6 +343,12 @@ internal sealed class CampaignHud
         resultScreen.gameObject.SetActive(screen == resultScreen);
         visible = screen;
         visible.alpha = 0.7f;
+        if (screen == lobbyScreen)
+        {
+            lobbyTime = 0f;
+            lobbyPlay.transform.localScale = Vector3.one;
+            lobbyPreview.rectTransform.anchoredPosition = Vector2.zero;
+        }
     }
 
     private void ChangePage(int offset)
@@ -372,6 +400,13 @@ internal sealed class CampaignHud
 
         if (visible.alpha < 1f)
             visible.alpha = Mathf.MoveTowards(visible.alpha, 1f, delta * 4f);
+
+        if (visible == lobbyScreen)
+        {
+            lobbyTime += delta;
+            lobbyPlay.AnimatePrimary(lobbyTime, delta);
+            lobbyPreview.rectTransform.anchoredPosition = Vector2.up * (Mathf.Sin(lobbyTime * 1.7f) * 3f);
+        }
 
         if (shownProgress != targetProgress)
         {
