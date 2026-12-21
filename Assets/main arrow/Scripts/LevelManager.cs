@@ -6,6 +6,7 @@ using UnityEngine;
 public class LevelManager : MonoBehaviour
 {
     public static LevelManager Instance;
+    internal const int CampaignLives = 3;
 
     [Header("Campaign")]
     [SerializeField] private bool playDefaultCampaign;
@@ -19,12 +20,16 @@ public class LevelManager : MonoBehaviour
     private const string LegacyLevelKey = "CurrentLevelIndex";
     private const string CampaignLevelKey = "ArrowCampaign.Level";
     private const string UnlockedKey = "ArrowCampaign.Unlocked";
-    private enum Round { Playing, Cleared, Lost }
+    private const string ClearedKey = "ArrowCampaign.Cleared";
+    private enum View { Title, Lobby, Game, Win, Loss }
 
     private int currentLevelIndex;
+    private int resumeIndex;
     private int highestUnlocked;
+    private int highestCleared;
     private int lives;
-    private Round round;
+    private bool pausedLevel;
+    private View view;
     private GameObject currentLevelInstance;
     private CampaignHud hud;
     private CampaignAudio audioFeedback;
@@ -58,7 +63,7 @@ public class LevelManager : MonoBehaviour
 
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         audioFeedback = new CampaignAudio(gameObject);
-        hud = new CampaignHud(canvas, campaignFont, PromptRestart, OpenLevels, ToggleSound, CloseModal, SelectLevel);
+        hud = new CampaignHud(canvas, campaignFont, this);
         hud.SetSound(audioFeedback.Enabled);
         hud.Board.Released = OnArrowReleased;
         hud.Board.Hit = OnArrowHit;
@@ -75,7 +80,10 @@ public class LevelManager : MonoBehaviour
 
         int migratedLevel = Mathf.Clamp(PlayerPrefs.GetInt(LegacyLevelKey, 0), 0, Mathf.Max(0, levelPrefabs.Count - 1));
         highestUnlocked = Mathf.Clamp(PlayerPrefs.GetInt(UnlockedKey, migratedLevel), 0, ArrowCampaign.LevelCount - 1);
-        LoadLevel(PlayerPrefs.GetInt(CampaignLevelKey, highestUnlocked));
+        highestCleared = Mathf.Clamp(PlayerPrefs.GetInt(ClearedKey, highestUnlocked), highestUnlocked,
+            ArrowCampaign.LevelCount);
+        highestUnlocked = Mathf.Min(highestCleared, ArrowCampaign.LevelCount - 1);
+        resumeIndex = Mathf.Clamp(PlayerPrefs.GetInt(CampaignLevelKey, highestUnlocked), 0, highestUnlocked);
     }
 
     public void LoadLevel(int index)
@@ -88,11 +96,11 @@ public class LevelManager : MonoBehaviour
             StopAllCoroutines();
             currentLevelIndex = Mathf.Clamp(index, 0, highestUnlocked);
             ArrowLevel layout = ArrowCampaign.Create(currentLevelIndex);
-            lives = 3;
-            round = Round.Playing;
+            lives = CampaignLives;
+            pausedLevel = false;
             hud.Board.Load(layout);
             hud.SetLevel(currentLevelIndex, layout.Paths.Length);
-            hud.Board.InputEnabled = true;
+            ShowGame();
             SaveCampaign(currentLevelIndex);
             return;
         }
@@ -126,7 +134,7 @@ public class LevelManager : MonoBehaviour
     {
         if (playDefaultCampaign)
         {
-            if (round == Round.Cleared && currentLevelIndex < ArrowCampaign.LevelCount - 1)
+            if (view == View.Win && currentLevelIndex < ArrowCampaign.LevelCount - 1)
                 LoadLevel(currentLevelIndex + 1);
 
             return;
@@ -149,14 +157,14 @@ public class LevelManager : MonoBehaviour
 
     private void OnArrowHit()
     {
-        if (round != Round.Playing)
+        if (view != View.Game)
             return;
 
         audioFeedback.PlayImpact();
         hud.SetLives(--lives);
         if (lives == 0)
         {
-            round = Round.Lost;
+            view = View.Loss;
             hud.Board.InputEnabled = false;
             StartCoroutine(ShowLoss());
         }
@@ -165,83 +173,93 @@ public class LevelManager : MonoBehaviour
     private IEnumerator ShowLoss()
     {
         yield return new WaitForSecondsRealtime(0.28f);
-        ShowRoundResult();
+        hud.ShowResult(currentLevelIndex, lives, false);
     }
 
     private void OnBoardCleared()
     {
-        round = Round.Cleared;
+        view = View.Win;
         hud.Board.InputEnabled = false;
         audioFeedback.PlayWin();
         int next = Mathf.Min(currentLevelIndex + 1, ArrowCampaign.LevelCount - 1);
         highestUnlocked = Mathf.Max(highestUnlocked, next);
+        highestCleared = Mathf.Max(highestCleared, currentLevelIndex + 1);
         SaveCampaign(next);
-        ShowRoundResult();
+        hud.ShowResult(currentLevelIndex, lives, true);
     }
 
-    private void ShowRoundResult()
+    internal void OpenTitle()
     {
-        if (round == Round.Lost)
+        view = View.Title;
+        hud.ShowTitle();
+    }
+
+    internal void OpenLobby()
+    {
+        if (view == View.Game)
+            pausedLevel = true;
+
+        StopAllCoroutines();
+        view = View.Lobby;
+        hud.Board.InputEnabled = false;
+        hud.ShowLobby(resumeIndex, highestCleared, highestUnlocked, pausedLevel);
+    }
+
+    internal void ContinueCampaign() => SelectLevel(resumeIndex);
+
+    internal void SelectLevel(int index)
+    {
+        if (view != View.Lobby || index < 0 || index > highestUnlocked)
+            return;
+
+        if (pausedLevel && currentLevelIndex == index)
         {
-            hud.ShowMessage("Out of lives", "Clear the arrows with open exits first.",
-                "Try again", RestartCurrentLevel, "Levels", OpenLevels);
-        }
-        else if (currentLevelIndex == ArrowCampaign.LevelCount - 1)
-        {
-            hud.ShowMessage("Campaign complete", "You cleared level 200. Pick a board to play again.", "Levels", OpenLevels);
+            pausedLevel = false;
+            ShowGame();
         }
         else
         {
-            hud.ShowMessage("Level cleared", $"Level {currentLevelIndex + 2:000} is ready to play.", "Next level", NextLevel,
-                "Replay", RestartCurrentLevel);
+            LoadLevel(index);
         }
     }
 
-    private void PromptRestart()
+    private void ShowGame()
     {
-        if (round != Round.Playing)
+        view = View.Game;
+        hud.ShowGame();
+        hud.Board.InputEnabled = true;
+    }
+
+    internal void PromptRestart()
+    {
+        if (view != View.Game)
             return;
 
         hud.Board.InputEnabled = false;
-        hud.ShowMessage("Restart level?", "This restores all arrows and lives on the current board.",
-            "Restart", RestartCurrentLevel, "Cancel", CloseModal);
+        hud.ShowRestart();
     }
 
-    private void OpenLevels()
+    internal void CloseRestart()
     {
-        hud.Board.InputEnabled = false;
-        hud.ShowLevelPicker(highestUnlocked);
+        if (view != View.Game)
+            return;
+
+        hud.HideRestart();
+        hud.Board.InputEnabled = true;
     }
 
-    private void CloseModal()
-    {
-        if (round == Round.Playing)
-        {
-            hud.HideModal();
-            hud.Board.InputEnabled = true;
-        }
-        else
-        {
-            ShowRoundResult();
-        }
-    }
-
-    private void SelectLevel(int index)
-    {
-        if (index >= 0 && index <= highestUnlocked)
-            LoadLevel(index);
-    }
-
-    private void ToggleSound()
+    internal void ToggleSound()
     {
         audioFeedback.Toggle();
         hud.SetSound(audioFeedback.Enabled);
     }
 
-    private void SaveCampaign(int resumeIndex)
+    private void SaveCampaign(int nextIndex)
     {
+        resumeIndex = nextIndex;
         PlayerPrefs.SetInt(CampaignLevelKey, resumeIndex);
         PlayerPrefs.SetInt(UnlockedKey, highestUnlocked);
+        PlayerPrefs.SetInt(ClearedKey, highestCleared);
         PlayerPrefs.Save();
     }
 
