@@ -12,6 +12,7 @@ public class LevelManager : MonoBehaviour
     [SerializeField] private bool playDefaultCampaign;
     [SerializeField] private TMP_FontAsset campaignFont;
     [SerializeField] private Texture2D campaignIcon;
+    [SerializeField] private GameObject legacyUi;
 
     [Header("Prefab levels")]
     public List<GameObject> levelPrefabs = new List<GameObject>();
@@ -45,6 +46,9 @@ public class LevelManager : MonoBehaviour
         }
 
         Instance = this;
+        if (legacyUi != null)
+            legacyUi.SetActive(!playDefaultCampaign);
+
         if (!playDefaultCampaign)
             return;
 
@@ -54,13 +58,6 @@ public class LevelManager : MonoBehaviour
             Debug.LogError("The default campaign needs a Canvas above its LevelManager.", this);
             enabled = false;
             return;
-        }
-
-        for (int i = 0; i < canvas.transform.childCount; i++)
-        {
-            Transform child = canvas.transform.GetChild(i);
-            if (child != transform && !transform.IsChildOf(child))
-                child.gameObject.SetActive(false);
         }
 
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
