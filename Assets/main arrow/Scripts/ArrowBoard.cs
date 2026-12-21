@@ -21,8 +21,8 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
     private static readonly Color[] ArrowColors =
     {
-        new Color32(23, 85, 79, 255), new Color32(36, 66, 101, 255),
-        new Color32(151, 65, 48, 255), new Color32(118, 85, 35, 255)
+        new Color32(26, 117, 107, 255), new Color32(47, 74, 154, 255),
+        new Color32(170, 72, 83, 255), new Color32(104, 76, 143, 255)
     };
 
     private static readonly Color Impact = new Color32(194, 64, 53, 255);
@@ -249,7 +249,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         if (spacing <= 0f)
             return;
 
-        Color dot = new Color32(185, 189, 177, 255);
+        Color dot = new Color32(191, 201, 222, 255);
         for (int y = 0; y < level.Height; y++)
         {
             for (int x = 0; x < level.Width; x++)
