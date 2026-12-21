@@ -45,6 +45,12 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     internal Action Hit;
     internal Action Finished;
 
+    protected override void OnDisable()
+    {
+        pressed = tapped = -1;
+        base.OnDisable();
+    }
+
     internal void Load(ArrowLevel layout)
     {
         level = layout;
