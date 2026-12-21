@@ -529,6 +529,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1668aeed8b596848ac71bc9f3c094c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelManager
+  playDefaultCampaign: 1
+  campaignFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   levelPrefabs:
   - {fileID: 3659236350800669209, guid: f3dc9691e1a1b0149b166bbe549b6d20, type: 3}
   - {fileID: 5955370705368800695, guid: 0093c8100008b4b4994aefe9b5d02188, type: 3}
