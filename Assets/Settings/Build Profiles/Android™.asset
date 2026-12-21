@@ -18,14 +18,8 @@ MonoBehaviour:
   m_PlatformId: b9b35072a6f44c2e863f17467ea3dc13
   m_PlatformBuildProfile:
     rid: 1014634167324377157
-  m_OverrideGlobalSceneList: 1
-  m_Scenes:
-  - m_enabled: 1
-    m_path: Assets/Scenes/Practice.unity
-    m_guid: d916a58080e0d0e47ac66811c61ce3f8
-  - m_enabled: 1
-    m_path: Assets/Scenes/Main.unity
-    m_guid: 20a20b7909f2e4240b01d2dc69a364a4
+  m_OverrideGlobalSceneList: 0
+  m_Scenes: []
   m_HasScriptingDefines: 1
   m_ScriptingDefines: []
   m_PlayerSettingsYaml:
