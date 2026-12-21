@@ -19,6 +19,21 @@ internal static class ArrowCampaign
 
     public static string ChapterName(int index) => Chapters[index / ChapterSize];
 
+    public static ArrowLevel CreatePreview()
+    {
+        return new ArrowLevel(13, 7, new[]
+        {
+            Path(0, 0, 4, 0, 5, 0, 6, 1, 6, 2, 6, 3, 6, 4, 6),
+            Path(1, 1, 1, 1, 2, 1, 3, 2, 3, 3, 3, 3, 4, 3, 5),
+            Path(2, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 4, 1, 4, 2, 5, 2, 6, 2),
+            Path(3, 6, 6, 6, 5, 5, 5, 5, 4, 5, 3),
+            Path(0, 7, 6, 8, 6, 9, 6, 9, 5, 9, 4, 9, 3, 10, 3, 11, 3, 12, 3),
+            Path(1, 12, 6, 11, 6, 11, 5, 11, 4),
+            Path(2, 8, 4, 7, 4, 7, 3, 7, 2, 7, 1, 8, 1, 9, 1, 10, 1),
+            Path(3, 12, 2, 12, 1, 12, 0, 11, 0, 10, 0, 9, 0, 8, 0, 7, 0, 6, 0, 5, 0)
+        });
+    }
+
     public static ArrowLevel Create(int index)
     {
         if (index < 0 || index >= LevelCount)
