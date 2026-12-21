@@ -63,11 +63,9 @@ internal static class ArrowCampaign
         int chapter = index / ChapterSize;
         int width = 7 + chapter * 2 + index % 3;
         int height = 8 + chapter * 2 + index % 2;
-        int target = 6 + index / 5;
         var random = new LayoutRandom(unchecked(0x7F4A7C15u + (uint)index * 0x9E3779B9u));
-        var paths = new List<ArrowPath>(target);
         var grid = new ArrowLevel(width, height, Array.Empty<ArrowPath>());
-        var unused = new bool[width * height];
+        var outline = new bool[width * height];
         int remaining = 0;
         for (int y = 0; y < height; y++)
         {
@@ -76,11 +74,14 @@ internal static class ArrowCampaign
                 if (!InsideOutline(x, y, width, height, index))
                     continue;
 
-                unused[y * width + x] = true;
+                outline[y * width + x] = true;
                 remaining++;
             }
         }
 
+        int target = Math.Max(4, (int)Math.Round((6 + index / 5) * (0.42 + 0.58 * remaining / outline.Length)));
+        var paths = new List<ArrowPath>(target);
+        var unused = (bool[])outline.Clone();
         const int maxLength = 36;
         var candidate = new GridCell[maxLength];
         var best = new GridCell[maxLength];
@@ -182,7 +183,7 @@ internal static class ArrowCampaign
             paths.Add(new ArrowPath(cells, random.Next(4)));
         }
 
-        return new ArrowLevel(width, height, paths.ToArray());
+        return new ArrowLevel(width, height, paths.ToArray(), outline);
 
         bool Free(GridCell cell) => grid.Contains(cell) && unused[grid.Offset(cell)];
 
@@ -201,17 +202,27 @@ internal static class ArrowCampaign
 
     private static bool InsideOutline(int x, int y, int width, int height, int level)
     {
-        int style = level % 5;
-        int edgeX = Math.Min(x, width - 1 - x);
-        int edgeY = Math.Min(y, height - 1 - y);
-        int corner = style == 1 ? width / 5 : style == 3 ? width / 8 : 0;
-        if (edgeX + edgeY < corner)
-            return false;
+        double horizontal = 2d * x / (width - 1) - 1d;
+        double vertical = 2d * y / (height - 1) - 1d;
+        double a = Math.Abs(horizontal);
+        double b = Math.Abs(vertical);
+        switch (level % 8)
+        {
+            case 0: return true;
+            case 1: return a + b <= 1.63;                                              // Cut corners
+            case 2: return a + b * 0.90 <= 1.08;                                       // Diamond
+            case 3: return a <= 0.40 + b * 0.60;                                       // Hourglass
+            case 4: return a * a + b * b * 0.90 <= 1.05;                               // Oval
+            case 5: return a <= Math.Min(1d, 0.14 + (vertical + 1d) * 1.1) && a + b <= 1.76; // Shield
+            case 6:                                                                    // Heart
+                if (vertical <= 0.18)
+                    return a <= 0.12 + 0.80 * (vertical + 1d) / 1.18;
 
-        if (style == 2 && edgeX < width / 7)
-            return y < height / 3 || y >= height / 2;
-
-        return true;
+                double lobeX = (a - 0.43) / 0.52;
+                double lobeY = (vertical - 0.22) / 0.72;
+                return lobeX * lobeX + lobeY * lobeY <= 1d;
+            default: return Math.Abs(horizontal - vertical * 0.27) <= 0.70 + (1d - b) * 0.13; // Ribbon
+        }
     }
 
     private static ArrowPath Path(int color, params int[] coordinates)
@@ -276,15 +287,18 @@ internal sealed class ArrowLevel
     public readonly int Width;
     public readonly int Height;
     public readonly ArrowPath[] Paths;
+    private readonly bool[] outline;
 
-    public ArrowLevel(int width, int height, ArrowPath[] paths)
+    public ArrowLevel(int width, int height, ArrowPath[] paths, bool[] outline = null)
     {
         Width = width;
         Height = height;
         Paths = paths;
+        this.outline = outline;
     }
 
     public bool Contains(GridCell cell) => cell.X >= 0 && cell.X < Width && cell.Y >= 0 && cell.Y < Height;
+    public bool InOutline(int x, int y) => outline == null || outline[y * Width + x];
     public int Offset(GridCell cell) => cell.Y * Width + cell.X;
 
     public int[] CreateOccupancy()
