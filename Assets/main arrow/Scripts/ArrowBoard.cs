@@ -26,6 +26,8 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     };
 
     private static readonly Color Impact = new Color32(194, 64, 53, 255);
+    private static readonly Color Navy = new Color32(39, 56, 92, 255);
+    private static readonly Color HintBlue = new Color32(29, 112, 217, 255);
     private ArrowLevel level;
     private ArrowState[] arrows = Array.Empty<ArrowState>();
     private int[] occupied;
@@ -36,10 +38,15 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     private int pressed = -1;
     private int pressedPointer;
     private int tapped = -1;
+    private int suggested = -1;
+    private float hintTime;
     private Rect gridRect;
     private float spacing;
 
     internal bool InputEnabled { get; set; }
+    internal bool UsePreviewColors { get; set; }
+    internal bool GridVisible { get; private set; }
+    internal bool HasHint => hintTime > 0f;
     internal int Remaining => readyCount;
     internal Action<int> Released;
     internal Action Hit;
@@ -61,9 +68,35 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
         readyCount = arrows.Length;
         departures = 0;
-        blocked = pressed = tapped = -1;
+        blocked = pressed = tapped = suggested = -1;
+        hintTime = 0f;
         entrance = 0f;
         SetVerticesDirty();
+    }
+
+    internal void SetGridVisible(bool visible)
+    {
+        GridVisible = visible;
+        SetVerticesDirty();
+    }
+
+    internal bool ShowHint()
+    {
+        if (!InputEnabled || blocked >= 0 || level == null)
+            return false;
+
+        for (int i = 0; i < arrows.Length; i++)
+        {
+            if (arrows[i].Motion != Motion.Ready || level.FindBlocker(level.Paths[i], occupied, out _) >= 0)
+                continue;
+
+            suggested = i;
+            hintTime = 2.6f;
+            SetVerticesDirty();
+            return true;
+        }
+
+        return false;
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -147,6 +180,8 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
         ArrowState arrow = arrows[index];
         ArrowPath path = level.Paths[index];
+        hintTime = 0f;
+        suggested = -1;
         arrow.Blocker = level.FindBlocker(path, occupied, out arrow.Steps);
         arrow.Elapsed = 0f;
         if (arrow.Blocker >= 0)
@@ -176,6 +211,12 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         float delta = Time.unscaledDeltaTime;
         bool redraw = entrance < 0.26f;
         entrance = Mathf.Min(entrance + delta, 0.26f);
+        if (hintTime > 0f)
+        {
+            hintTime = Mathf.Max(0f, hintTime - delta);
+            redraw = true;
+        }
+
         for (int i = 0; i < arrows.Length; i++)
         {
             ArrowState arrow = arrows[i];
@@ -211,7 +252,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
     private void AdvanceImpact(ArrowState arrow, float delta)
     {
-        float bump = arrow.Steps - 0.58f;
+        float bump = arrow.Steps - 0.48f;
         float previous = arrow.Elapsed;
         arrow.Elapsed += delta;
         if (arrow.Elapsed < arrow.Duration)
@@ -239,7 +280,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     private void FitGrid()
     {
         Rect rect = rectTransform.rect;
-        spacing = Mathf.Min((rect.width - 48f) / (level.Width - 1), (rect.height - 48f) / (level.Height - 1));
+        spacing = Mathf.Min((rect.width - 38f) / (level.Width - 1), (rect.height - 38f) / (level.Height - 1));
         spacing = Mathf.Min(spacing, 74f);
         Vector2 size = new Vector2(level.Width - 1, level.Height - 1) * spacing;
         gridRect = new Rect(rect.center - size * 0.5f, size);
@@ -255,11 +296,15 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         if (spacing <= 0f)
             return;
 
-        Color dot = new Color32(191, 201, 222, 255);
-        for (int y = 0; y < level.Height; y++)
+        if (GridVisible)
         {
-            for (int x = 0; x < level.Width; x++)
-                Disc(mesh, Position(new Vector2(x, y)), 1.65f, dot, 6);
+            Color dot = new Color32(184, 199, 228, 255);
+            float size = Mathf.Clamp(spacing * 0.042f, 1.05f, 1.75f);
+            for (int y = 0; y < level.Height; y++)
+            {
+                for (int x = 0; x < level.Width; x++)
+                    Disc(mesh, Position(new Vector2(x, y)), size, dot, 6);
+            }
         }
 
         for (int i = 0; i < arrows.Length; i++)
@@ -283,8 +328,11 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         Vector2 dir = ToVector(path.Direction);
         Vector2 normal = new Vector2(-dir.y, dir.x);
         Vector2 head = Position(ToVector(path.Head) + dir * state.Travel);
-        float radius = spacing * (pressed == index ? 0.108f : 0.084f);
-        Color ink = ArrowColors[path.ColorIndex];
+        float emphasis = index == suggested ? Mathf.Clamp01(hintTime * 5f) : 0f;
+        float stroke = UsePreviewColors ? 0.084f : 0.058f;
+        float radius = Mathf.Max(1.35f, spacing * (stroke + (pressed == index ? 0.025f : 0f) + emphasis * 0.022f));
+        Color ink = UsePreviewColors ? ArrowColors[path.ColorIndex] : Navy;
+        ink = Color.Lerp(ink, HintBlue, emphasis);
         ink = Color.Lerp(ink, Impact, state.Pulse * 0.72f);
         ink.a = Mathf.SmoothStep(0f, 1f, (entrance - index % 8 * 0.009f) / 0.17f);
 
@@ -325,6 +373,10 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
             if (i == path.Cells.Length - 1 && state.Travel < 0.001f)
                 break;
 
+            if (i < path.Cells.Length - 1 &&
+                (path.Cells[i] - path.Cells[i - 1]).Equals(path.Cells[i + 1] - path.Cells[i]))
+                continue;
+
             Vector2 point = Position(ToVector(path.Cells[i]));
             Vector2 direction = (point - previous).normalized;
             Stroke(mesh, previous, point, radius, ink);
@@ -336,14 +388,15 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         }
 
         // The shaft sits under a beveled arrowhead. At rest its final segment is always the exit direction.
-        Vector2 neck = head - dir * spacing * 0.18f;
+        float shoulder = UsePreviewColors ? 0.27f : 0.18f;
+        Vector2 neck = head - dir * spacing * 0.16f;
         if (Vector2.Dot(neck - previous, lastDirection) >= 0f)
             Stroke(mesh, previous, neck, radius, ink);
 
-        Vector2 tip = head + dir * spacing * 0.31f;
-        Vector2 left = head - dir * spacing * 0.18f + normal * spacing * 0.27f;
-        Vector2 right = head - dir * spacing * 0.18f - normal * spacing * 0.27f;
-        Vector2 notch = head - dir * spacing * 0.055f;
+        Vector2 tip = head + dir * spacing * 0.26f;
+        Vector2 left = neck + normal * spacing * shoulder;
+        Vector2 right = neck - normal * spacing * shoulder;
+        Vector2 notch = head - dir * spacing * 0.035f;
         Color bevel = Color.Lerp(ink, Color.white, 0.16f);
         bevel.a = ink.a;
         Triangle(mesh, tip, left, notch, bevel);
