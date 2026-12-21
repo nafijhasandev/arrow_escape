@@ -531,6 +531,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelManager
   playDefaultCampaign: 1
   campaignFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  campaignIcon: {fileID: 2800000, guid: 02db1be579504fa99abdeed8a83186f5, type: 3}
   levelPrefabs:
   - {fileID: 3659236350800669209, guid: f3dc9691e1a1b0149b166bbe549b6d20, type: 3}
   - {fileID: 5955370705368800695, guid: 0093c8100008b4b4994aefe9b5d02188, type: 3}
@@ -572,6 +573,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::CampaignHomePreview
   font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  icon: {fileID: 2800000, guid: 02db1be579504fa99abdeed8a83186f5, type: 3}
 --- !u!114 &346240764
 MonoBehaviour:
   m_ObjectHideFlags: 0

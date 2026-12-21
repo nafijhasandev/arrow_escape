@@ -11,6 +11,7 @@ public class LevelManager : MonoBehaviour
     [Header("Campaign")]
     [SerializeField] private bool playDefaultCampaign;
     [SerializeField] private TMP_FontAsset campaignFont;
+    [SerializeField] private Texture2D campaignIcon;
 
     [Header("Prefab levels")]
     public List<GameObject> levelPrefabs = new List<GameObject>();
@@ -64,7 +65,7 @@ public class LevelManager : MonoBehaviour
 
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         audioFeedback = new CampaignAudio(gameObject);
-        hud = new CampaignHud(canvas, campaignFont, this);
+        hud = new CampaignHud(canvas, campaignFont, campaignIcon, this);
         hud.SetSound(audioFeedback.Enabled);
         hud.SetGrid(PlayerPrefs.GetInt(GridKey, 0) != 0);
         hud.Board.Released = OnArrowReleased;

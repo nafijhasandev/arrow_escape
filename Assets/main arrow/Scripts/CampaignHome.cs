@@ -1,17 +1,33 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 using static CampaignPalette;
 using static CampaignWidgets;
 
 internal static class CampaignHome
 {
-    internal static RectTransform Build(Transform parent, CampaignWidgets ui, Action play)
+    internal const string Title = "Arrow Escape";
+
+    internal static RectTransform Build(Transform parent, CampaignWidgets ui, Texture2D icon, Action play)
     {
-        RectTransform mark = ui.Box(parent, "Arrow Escape mark", 318f, 68f, 84f, 84f, Wall);
-        ui.Bar(mark, 40f, 47f, 47f, 7f, 45f, White);
-        ui.Bar(mark, 45f, 29f, 27f, 7f, 0f, White);
-        ui.Bar(mark, 56f, 40f, 27f, 7f, 90f, White);
-        ui.Label(parent, "Game title", "Arrow Escape", 96f, Wall, 32f, 159f, 656f, 114f);
+        RectTransform mark = ui.Box(parent, "Arrow Escape icon", 308f, 57f, 104f, 104f, Wall);
+        if (icon != null)
+        {
+            mark.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            RectTransform art = Node("Launcher artwork", mark);
+            Stretch(art);
+            var image = art.gameObject.AddComponent<RawImage>();
+            image.texture = icon;
+            image.raycastTarget = false;
+        }
+        else
+        {
+            ui.Bar(mark, 48f, 56f, 52f, 8f, 45f, White);
+            ui.Bar(mark, 53f, 34f, 30f, 8f, 0f, White);
+            ui.Bar(mark, 65f, 46f, 30f, 8f, 90f, White);
+        }
+
+        ui.Label(parent, "Game title", Title, 83f, Wall, 32f, 159f, 656f, 114f);
         ui.Label(parent, "How to play", "Read the turns. Find a clear exit.", 28f, Moss,
             36f, 269f, 648f, 47f, false);
 

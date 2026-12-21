@@ -7,6 +7,7 @@ public sealed class CampaignHomePreview : MonoBehaviour
 {
     // Keep the preview optional in the scene without changing what players see at runtime.
     [SerializeField] private TMP_FontAsset font;
+    [SerializeField] private Texture2D icon;
 
 #if UNITY_EDITOR
     private RectTransform preview;
@@ -61,7 +62,7 @@ public sealed class CampaignHomePreview : MonoBehaviour
         safe = CampaignWidgets.Node("Safe area", preview);
         CampaignWidgets.Stretch(safe);
         stage = CampaignWidgets.Center(safe, "Home layout", CampaignWidgets.Width, CampaignWidgets.Height);
-        controls = CampaignHome.Build(stage, ui, null);
+        controls = CampaignHome.Build(stage, ui, icon, null);
         lastScreen = new Vector2(-1f, -1f);
         UpdateLayout();
         UnityEditor.EditorApplication.update += UpdateLayout;

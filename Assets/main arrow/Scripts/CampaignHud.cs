@@ -83,12 +83,12 @@ internal sealed class CampaignHud
     public ArrowBoard Board { get; private set; }
     public bool IsModalOpen => overlay.gameObject.activeSelf;
 
-    public CampaignHud(Canvas canvas, TMP_FontAsset font, LevelManager manager)
+    public CampaignHud(Canvas canvas, TMP_FontAsset font, Texture2D icon, LevelManager manager)
     {
         this.manager = manager;
         ui = new CampaignWidgets(font);
 
-        RectTransform root = Node("Arrow Go interface", canvas.transform);
+        RectTransform root = Node("Arrow Escape interface", canvas.transform);
         Stretch(root);
         Fill(root, Backdrop);
         safe = Node("Safe area", root);
@@ -97,7 +97,7 @@ internal sealed class CampaignHud
         lobbyScreen = CreateScreen("Campaign lobby");
         gameScreen = CreateScreen("Puzzle screen");
         resultScreen = CreateScreen("Result screen");
-        playControls = CampaignHome.Build(titleScreen.transform, ui, manager.OpenLobby);
+        playControls = CampaignHome.Build(titleScreen.transform, ui, icon, manager.OpenLobby);
         BuildLobby(lobbyScreen.transform);
         BuildGame(gameScreen.transform);
         BuildResult(resultScreen.transform);
