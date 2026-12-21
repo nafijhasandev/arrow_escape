@@ -427,12 +427,13 @@ internal sealed class CampaignHud
 
     private static ArrowBoard CreateBoard(RectTransform surface, string name, bool interactive)
     {
-        surface.gameObject.AddComponent<RectMask2D>();
+        if (!interactive)
+            surface.gameObject.AddComponent<RectMask2D>();
         RectTransform rect = Node(name, surface);
         Stretch(rect);
         var board = rect.gameObject.AddComponent<ArrowBoard>();
         board.raycastTarget = interactive;
-        board.UsePreviewColors = !interactive;
+        board.IsPreview = !interactive;
         board.SetGridVisible(!interactive);
         return board;
     }

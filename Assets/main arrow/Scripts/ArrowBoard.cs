@@ -19,15 +19,8 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         public int Blocker;
     }
 
-    private static readonly Color[] ArrowColors =
-    {
-        new Color32(26, 117, 107, 255), new Color32(47, 74, 154, 255),
-        new Color32(170, 72, 83, 255), new Color32(104, 76, 143, 255)
-    };
-
-    private static readonly Color Impact = new Color32(194, 64, 53, 255);
-    private static readonly Color Navy = new Color32(39, 56, 92, 255);
-    private static readonly Color HintBlue = new Color32(29, 112, 217, 255);
+    private const float AccelerationTime = 0.11f;
+    private static readonly Color Impact = CampaignPalette.Coral;
     private ArrowLevel level;
     private ArrowState[] arrows = Array.Empty<ArrowState>();
     private int[] occupied;
@@ -44,7 +37,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     private float spacing;
 
     internal bool InputEnabled { get; set; }
-    internal bool UsePreviewColors { get; set; }
+    internal bool IsPreview { get; set; }
     internal bool GridVisible { get; private set; }
     internal bool HasHint => hintTime > 0f;
     internal int Remaining => readyCount;
@@ -58,7 +51,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         base.OnDisable();
     }
 
-    internal void Load(ArrowLevel layout)
+    internal void Load(ArrowLevel layout, bool showImmediately = false)
     {
         level = layout;
         occupied = level.CreateOccupancy();
@@ -70,7 +63,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         departures = 0;
         blocked = pressed = tapped = suggested = -1;
         hintTime = 0f;
-        entrance = 0f;
+        entrance = showImmediately ? 0.26f : 0f;
         SetVerticesDirty();
     }
 
@@ -193,7 +186,6 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         else
         {
             arrow.Motion = Motion.Departing;
-            arrow.Duration = Mathf.Clamp(0.22f + 0.029f * (arrow.Steps + path.Cells.Length - 1), 0.31f, 0.80f);
             level.Release(index, occupied);
             departures++;
             Released?.Invoke(--readyCount);
@@ -205,7 +197,7 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
     private void Update()
     {
-        if (level == null)
+        if (!Application.isPlaying || level == null)
             return;
 
         float delta = Time.unscaledDeltaTime;
@@ -217,6 +209,18 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
             redraw = true;
         }
 
+        Rect viewport = default;
+        float flightSpeed = 0f;
+        if (departures > 0)
+        {
+            FitGrid();
+            if (spacing > 0f)
+            {
+                viewport = ScreenBoundsInBoard();
+                flightSpeed = Mathf.Max(viewport.width, viewport.height) * 1.75f / spacing;
+            }
+        }
+
         for (int i = 0; i < arrows.Length; i++)
         {
             ArrowState arrow = arrows[i];
@@ -226,13 +230,13 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
                 redraw = true;
             }
 
-            if (arrow.Motion == Motion.Departing)
+            if (arrow.Motion == Motion.Departing && flightSpeed > 0f)
             {
+                float previous = FlightDistance(arrow.Elapsed);
                 arrow.Elapsed += delta;
-                float t = Mathf.Clamp01(arrow.Elapsed / arrow.Duration);
-                arrow.Travel = t * t * (2f - t) * (arrow.Steps + level.Paths[i].Cells.Length + 0.2f);
+                arrow.Travel += (FlightDistance(arrow.Elapsed) - previous) * flightSpeed;
                 redraw = true;
-                if (t >= 1f)
+                if (arrow.Travel >= TravelPastViewport(level.Paths[i], viewport))
                 {
                     arrow.Motion = Motion.Gone;
                     if (--departures == 0 && readyCount == 0)
@@ -249,6 +253,29 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
         if (redraw)
             SetVerticesDirty();
     }
+
+    private Rect ScreenBoundsInBoard()
+    {
+        if (canvas == null || !(canvas.rootCanvas.transform is RectTransform viewport))
+            return rectTransform.rect;
+
+        Vector2 min = rectTransform.InverseTransformPoint(viewport.TransformPoint(viewport.rect.min));
+        Vector2 max = rectTransform.InverseTransformPoint(viewport.TransformPoint(viewport.rect.max));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    private float TravelPastViewport(ArrowPath path, Rect viewport)
+    {
+        Vector2 head = Position(ToVector(path.Head));
+        GridCell direction = path.Direction;
+        float edge = direction.X > 0 ? viewport.xMax - head.x : direction.X < 0 ? head.x - viewport.xMin :
+            direction.Y > 0 ? viewport.yMax - head.y : head.y - viewport.yMin;
+        return path.Cells.Length - 1 + (Mathf.Max(0f, edge) + 4f) / spacing;
+    }
+
+    private static float FlightDistance(float time) => time < AccelerationTime
+        ? time * time / (2f * AccelerationTime)
+        : time - AccelerationTime * 0.5f;
 
     private void AdvanceImpact(ArrowState arrow, float delta)
     {
@@ -298,12 +325,15 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
 
         if (GridVisible)
         {
-            Color dot = new Color32(184, 199, 228, 255);
+            Color dot = CampaignPalette.Grid;
             float size = Mathf.Clamp(spacing * 0.042f, 1.05f, 1.75f);
             for (int y = 0; y < level.Height; y++)
             {
                 for (int x = 0; x < level.Width; x++)
-                    Disc(mesh, Position(new Vector2(x, y)), size, dot, 6);
+                {
+                    if (level.InOutline(x, y))
+                        Disc(mesh, Position(new Vector2(x, y)), size, dot, 6);
+                }
             }
         }
 
@@ -324,25 +354,22 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
     {
         ArrowState state = arrows[index];
         ArrowPath path = level.Paths[index];
-        float length = path.Cells.Length - 1;
         Vector2 dir = ToVector(path.Direction);
         Vector2 normal = new Vector2(-dir.y, dir.x);
         Vector2 head = Position(ToVector(path.Head) + dir * state.Travel);
         float emphasis = index == suggested ? Mathf.Clamp01(hintTime * 5f) : 0f;
-        float stroke = UsePreviewColors ? 0.084f : 0.058f;
+        float stroke = IsPreview ? 0.079f : 0.063f;
         float radius = Mathf.Max(1.35f, spacing * (stroke + (pressed == index ? 0.025f : 0f) + emphasis * 0.022f));
-        Color ink = UsePreviewColors ? ArrowColors[path.ColorIndex] : Navy;
-        ink = Color.Lerp(ink, HintBlue, emphasis);
+        Color ink = (path.ColorIndex & 1) == 0 ? CampaignPalette.Sky : CampaignPalette.Moss;
+        ink = Color.Lerp(ink, CampaignPalette.Amber, emphasis);
         ink = Color.Lerp(ink, Impact, state.Pulse * 0.72f);
         ink.a = Mathf.SmoothStep(0f, 1f, (entrance - index % 8 * 0.009f) / 0.17f);
 
         if (state.Motion == Motion.Departing)
         {
-            float beyond = state.Travel - state.Steps - length + 0.8f;
-            ink.a *= 1f - Mathf.Clamp01(beyond / 2f);
-            Color wake = Color.Lerp(ink, Color.white, 0.35f);
+            Color wake = Color.Lerp(ink, CampaignPalette.White, 0.30f);
             wake.a = ink.a * 0.20f;
-            float streak = Mathf.Min(state.Travel, 1.65f) * spacing;
+            float streak = Mathf.Min(state.Travel, 2.3f) * spacing;
             Stroke(mesh, head - dir * streak, head, radius * 1.7f, wake);
         }
         else if (state.Motion == Motion.Blocked)
@@ -364,13 +391,36 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
             }
         }
 
-        Vector2 tail = Position(PointOnTrack(path, state.Travel));
+        Color rim = CampaignPalette.Wall;
+        rim.a = ink.a;
+        float shoulder = IsPreview ? 0.28f : 0.23f;
+        Vector2 neck = head - dir * spacing * 0.17f;
+        DrawShaft(mesh, path, state.Travel, dir, neck, radius + Mathf.Max(0.45f, spacing * 0.012f), rim);
+        DrawShaft(mesh, path, state.Travel, dir, neck, radius, ink);
+
+        Vector2 tip = head + dir * spacing * 0.30f;
+        Vector2 left = neck + normal * spacing * shoulder;
+        Vector2 right = neck - normal * spacing * shoulder;
+        Triangle(mesh, tip + dir * spacing * 0.034f, left + normal * spacing * 0.025f,
+            right - normal * spacing * 0.025f, rim);
+        Triangle(mesh, tip, left, right, ink);
+
+        Color symbol = CampaignPalette.White;
+        symbol.a = ink.a;
+        Vector2 center = (tip + left + right) / 3f;
+        Triangle(mesh, Vector2.Lerp(center, tip, 0.48f), Vector2.Lerp(center, left, 0.48f),
+            Vector2.Lerp(center, right, 0.48f), symbol);
+    }
+
+    private void DrawShaft(VertexHelper mesh, ArrowPath path, float travel, Vector2 dir, Vector2 neck, float radius, Color ink)
+    {
+        Vector2 tail = Position(PointOnTrack(path, travel));
         Disc(mesh, tail, radius, ink, 9);
         Vector2 previous = tail;
         Vector2 lastDirection = dir;
-        for (int i = Mathf.FloorToInt(state.Travel) + 1; i < path.Cells.Length; i++)
+        for (int i = Mathf.FloorToInt(travel) + 1; i < path.Cells.Length; i++)
         {
-            if (i == path.Cells.Length - 1 && state.Travel < 0.001f)
+            if (i == path.Cells.Length - 1 && travel < 0.001f)
                 break;
 
             if (i < path.Cells.Length - 1 &&
@@ -387,22 +437,8 @@ public sealed class ArrowBoard : MaskableGraphic, IPointerDownHandler, IPointerU
             lastDirection = direction;
         }
 
-        // The shaft sits under a beveled arrowhead. At rest its final segment is always the exit direction.
-        float shoulder = UsePreviewColors ? 0.27f : 0.18f;
-        Vector2 neck = head - dir * spacing * 0.16f;
         if (Vector2.Dot(neck - previous, lastDirection) >= 0f)
             Stroke(mesh, previous, neck, radius, ink);
-
-        Vector2 tip = head + dir * spacing * 0.26f;
-        Vector2 left = neck + normal * spacing * shoulder;
-        Vector2 right = neck - normal * spacing * shoulder;
-        Vector2 notch = head - dir * spacing * 0.035f;
-        Color bevel = Color.Lerp(ink, Color.white, 0.16f);
-        bevel.a = ink.a;
-        Triangle(mesh, tip, left, notch, bevel);
-        Triangle(mesh, tip, notch, right, ink);
-        Triangle(mesh, left, neck - normal * radius * 0.8f, notch, ink);
-        Triangle(mesh, right, notch, neck + normal * radius * 0.8f, ink);
     }
 
     private static Vector2 PointOnTrack(ArrowPath path, float distance)
