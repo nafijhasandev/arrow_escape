@@ -7,11 +7,11 @@ internal static class CampaignHome
 {
     internal static RectTransform Build(Transform parent, CampaignWidgets ui, Action play)
     {
-        RectTransform mark = ui.Box(parent, "Arrow Go mark", 318f, 68f, 84f, 84f, Wall);
+        RectTransform mark = ui.Box(parent, "Arrow Escape mark", 318f, 68f, 84f, 84f, Wall);
         ui.Bar(mark, 40f, 47f, 47f, 7f, 45f, White);
         ui.Bar(mark, 45f, 29f, 27f, 7f, 0f, White);
         ui.Bar(mark, 56f, 40f, 27f, 7f, 90f, White);
-        ui.Label(parent, "Game title", "Arrow Go", 96f, Wall, 32f, 159f, 656f, 114f);
+        ui.Label(parent, "Game title", "Arrow Escape", 96f, Wall, 32f, 159f, 656f, 114f);
         ui.Label(parent, "How to play", "Read the turns. Find a clear exit.", 28f, Moss,
             36f, 269f, 648f, 47f, false);
 
