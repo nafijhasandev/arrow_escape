@@ -12,6 +12,7 @@ internal sealed class CampaignHud
 
     private static readonly Color Backdrop = new Color32(232, 237, 249, 255);
     private static readonly Color Paper = new Color32(252, 253, 255, 255);
+    private static readonly Color BoardPaper = new Color32(244, 248, 255, 255);
     private static readonly Color Ink = new Color32(26, 37, 68, 255);
     private static readonly Color Blue = new Color32(48, 65, 127, 255);
     private static readonly Color Muted = new Color32(83, 99, 137, 255);
@@ -54,6 +55,9 @@ internal sealed class CampaignHud
     private TextMeshProUGUI livesLabel;
     private TextMeshProUGUI remainingLabel;
     private TextMeshProUGUI guide;
+    private TextMeshProUGUI gridLabel;
+    private string levelGuide;
+    private bool showingHint;
     private RectTransform boardProgress;
     private TextMeshProUGUI resultLevel;
     private TextMeshProUGUI resultTitle;
@@ -63,6 +67,9 @@ internal sealed class CampaignHud
     private RectTransform failureMark;
     private Button lobbyResultButton;
     private Button replayResultButton;
+    private RectTransform playControls;
+    private RectTransform puzzleHeader;
+    private RectTransform puzzleFooter;
     private Action onResultAction;
     private int page;
     private int resume;
@@ -73,6 +80,7 @@ internal sealed class CampaignHud
     private float shownProgress;
     private Vector2 previousSize = new Vector2(-1f, -1f);
     private Rect previousSafeArea;
+    private float previousVerticalSpace = -1f;
 
     public ArrowBoard Board { get; private set; }
     public bool IsModalOpen => overlay.gameObject.activeSelf;
@@ -125,7 +133,10 @@ internal sealed class CampaignHud
         ArrowBoard cover = CreateBoard(preview, "Preview arrows", false);
         cover.Load(ArrowCampaign.CreatePreview());
 
-        NamedButton(parent, "Enter lobby", "Play", 32f, 775f, 656f, 82f, Ink, Paper, manager.OpenLobby, out _);
+        playControls = Node("Play controls", parent);
+        Stretch(playControls);
+        Box(playControls, "Play button shadow", 220f, 786f, 280f, 76f, Blue);
+        NamedButton(playControls, "Enter lobby", "Play", 220f, 776f, 280f, 76f, Ink, Paper, manager.OpenLobby, out _);
     }
 
     private void BuildLobby(Transform parent)
@@ -160,48 +171,53 @@ internal sealed class CampaignHud
 
     private void BuildGame(Transform parent)
     {
-        NamedButton(parent, "Puzzle lobby", "Lobby", 32f, 28f, 129f, 59f, Paper, Ink, manager.OpenLobby, out _);
-        gameLevel = Label(parent, "Level number", "", 43f, Ink, 166f, 26f, 388f, 65f);
-        NamedButton(parent, "Restart puzzle", "Restart", 555f, 28f, 133f, 59f, Paper, Ink, manager.PromptRestart, out _);
+        puzzleHeader = Node("Puzzle header", parent);
+        Stretch(puzzleHeader);
+        NamedButton(puzzleHeader, "Puzzle lobby", "Lobby", 32f, 28f, 112f, 53f, Paper, Ink, manager.OpenLobby, out _);
+        gameLevel = Label(puzzleHeader, "Level number", "", 43f, Ink, 166f, 26f, 388f, 65f);
+        NamedButton(puzzleHeader, "Restart puzzle", "Restart", 576f, 28f, 112f, 53f, Paper, Ink, manager.PromptRestart, out _);
 
         for (int i = 0; i < lifeMarkers.Length; i++)
         {
-            RectTransform marker = Box(parent, $"Life {i + 1}", 33f + i * 31f, 114f, 21f, 21f, Teal);
+            RectTransform marker = Box(puzzleHeader, $"Life {i + 1}", 33f + i * 31f, 114f, 21f, 21f, Teal);
             lifeMarkers[i] = marker.GetComponent<Image>();
         }
 
-        livesLabel = Label(parent, "Lives remaining", "", 22f, Muted, 137f, 99f, 245f, 51f, true, true);
-        remainingLabel = Label(parent, "Arrows remaining", "", 22f, Muted, 398f, 99f, 289f, 51f);
+        livesLabel = Label(puzzleHeader, "Lives remaining", "", 22f, Muted, 137f, 99f, 245f, 51f, true, true);
+        remainingLabel = Label(puzzleHeader, "Arrows remaining", "", 22f, Muted, 398f, 99f, 289f, 51f);
         remainingLabel.alignment = TextAlignmentOptions.MidlineRight;
-        boardProgress = ProgressBar(parent, "Puzzle progress", 32f, 155f, 656f, 6f, Divider, Teal);
+        boardProgress = ProgressBar(puzzleHeader, "Puzzle progress", 32f, 144f, 656f, 4f, Divider, Teal);
 
-        Box(parent, "Board shadow", 32f, 194f, 656f, 649f, Divider);
-        RectTransform frame = Box(parent, "Puzzle board", 32f, 183f, 656f, 649f, Paper);
-        RectTransform surface = Box(frame, "Board inset", 11f, 11f, 634f, 627f, Paper);
+        RectTransform frame = Box(parent, "Puzzle board", 28f, 165f, 664f, 652f, Divider);
+        RectTransform surface = Box(frame, "Board inset", 2f, 2f, 660f, 648f, BoardPaper);
         Board = CreateBoard(surface, "Arrow puzzle", true);
-        guide = Label(parent, "Puzzle guide", "", 23f, Muted, 32f, 862f, 656f, 60f, false);
+        puzzleFooter = Node("Puzzle controls", parent);
+        Stretch(puzzleFooter);
+        guide = Label(puzzleFooter, "Puzzle guide", "", 22f, Muted, 32f, 823f, 656f, 40f, false);
+        NamedButton(puzzleFooter, "Toggle grid", "Grid off", 186f, 873f, 162f, 59f, Paper, Ink, manager.ToggleGrid, out gridLabel);
+        NamedButton(puzzleFooter, "Show hint", "Hint", 372f, 873f, 162f, 59f, SoftBlue, Blue, manager.ShowHint, out _);
     }
 
     private void BuildResult(Transform parent)
     {
-        Label(parent, "Wordmark", "Arrow Go", 37f, Ink, 32f, 56f, 656f, 65f);
-        RectTransform card = Box(parent, "Result card", 32f, 157f, 656f, 500f, Paper);
-        resultLevel = Label(card, "Result level", "", 26f, Muted, 24f, 30f, 608f, 46f);
-        successMark = Box(card, "Win mark", 254f, 102f, 148f, 148f, Mint);
-        failureMark = Box(card, "Game over mark", 254f, 102f, 148f, 148f, Coral);
+        Box(parent, "Result shadow", 52f, 242f, 616f, 496f, Divider);
+        RectTransform card = Box(parent, "Result card", 52f, 232f, 616f, 496f, Paper);
+        resultLevel = Label(card, "Result level", "", 25f, Muted, 24f, 19f, 568f, 41f);
+        successMark = Box(card, "Win mark", 234f, 67f, 148f, 148f, Mint);
+        failureMark = Box(card, "Game over mark", 234f, 67f, 148f, 148f, Coral);
         Bar(successMark, 58f, 83f, 38f, 10f, -48f, Teal);
         Bar(successMark, 88f, 69f, 66f, 10f, 46f, Teal);
         Bar(failureMark, 74f, 56f, 54f, 10f, -90f, Rust);
         Bar(failureMark, 63f, 74f, 32f, 10f, -48f, Rust);
         Bar(failureMark, 85f, 74f, 32f, 10f, 48f, Rust);
         Bar(failureMark, 74f, 112f, 74f, 10f, 0f, Rust);
-        resultTitle = Label(card, "Result title", "", 54f, Ink, 14f, 279f, 628f, 86f);
-        resultText = Label(card, "Result details", "", 26f, Muted, 53f, 364f, 550f, 91f, false);
+        resultTitle = Label(card, "Result title", "", 49f, Ink, 16f, 222f, 584f, 61f);
+        resultText = Label(card, "Result details", "", 23f, Muted, 42f, 286f, 532f, 63f, false);
         resultText.textWrappingMode = TextWrappingModes.Normal;
 
-        NamedButton(parent, "Result action", "", 32f, 700f, 656f, 79f, Ink, Paper, () => onResultAction?.Invoke(), out resultAction);
-        lobbyResultButton = NamedButton(parent, "Result lobby", "Lobby", 32f, 799f, 320f, 69f, Paper, Ink, manager.OpenLobby, out _);
-        replayResultButton = NamedButton(parent, "Replay level", "Replay", 368f, 799f, 320f, 69f, Paper, Ink,
+        NamedButton(card, "Result action", "", 158f, 358f, 300f, 63f, Ink, Paper, () => onResultAction?.Invoke(), out resultAction);
+        lobbyResultButton = NamedButton(card, "Result lobby", "Lobby", 158f, 430f, 142f, 50f, SoftBlue, Ink, manager.OpenLobby, out _);
+        replayResultButton = NamedButton(card, "Replay level", "Replay", 316f, 430f, 142f, 50f, SoftBlue, Ink,
             manager.RestartCurrentLevel, out _);
     }
 
@@ -237,8 +253,10 @@ internal sealed class CampaignHud
     {
         totalArrows = count;
         gameLevel.text = $"Level {index + 1:000}";
-        guide.text = index == 0 ? "Tap or click an arrow with a clear exit." : index == 1 ?
+        levelGuide = index == 0 ? "Tap an arrow with a clear exit." : index == 1 ?
             "Clear the blocking arrow to open a path." : ArrowCampaign.ChapterName(index);
+        showingHint = false;
+        guide.text = levelGuide;
         shownProgress = 0f;
         SetProgress(boardProgress, 0f);
         SetRemaining(count);
@@ -261,8 +279,8 @@ internal sealed class CampaignHud
         failureMark.gameObject.SetActive(!won);
         lobbyResultButton.gameObject.SetActive(!finalLevel);
         replayResultButton.gameObject.SetActive(won);
-        Place((RectTransform)lobbyResultButton.transform, 32f, 799f, won ? 320f : 656f, 69f);
-        Place((RectTransform)replayResultButton.transform, finalLevel ? 32f : 368f, 799f, finalLevel ? 656f : 320f, 69f);
+        Place((RectTransform)lobbyResultButton.transform, won ? 158f : 218f, 430f, won ? 142f : 180f, 50f);
+        Place((RectTransform)replayResultButton.transform, finalLevel ? 218f : 316f, 430f, finalLevel ? 180f : 142f, 50f);
         Display(resultScreen);
     }
 
@@ -281,14 +299,25 @@ internal sealed class CampaignHud
 
     public void SetSound(bool enabled) => soundLabel.text = enabled ? "Sound on" : "Sound off";
 
+    public void SetGrid(bool visible)
+    {
+        Board.SetGridVisible(visible);
+        gridLabel.text = visible ? "Grid on" : "Grid off";
+    }
+
     public void ShowRestart()
     {
+        gameScreen.interactable = false;
         overlay.alpha = 0.60f;
         overlay.gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(null);
     }
 
-    public void HideRestart() => overlay.gameObject.SetActive(false);
+    public void HideRestart()
+    {
+        overlay.gameObject.SetActive(false);
+        gameScreen.interactable = true;
+    }
 
     private void Display(CanvasGroup screen)
     {
@@ -347,6 +376,15 @@ internal sealed class CampaignHud
         if (stage.localScale.x != scale)
             stage.localScale = modalStage.localScale = new Vector3(scale, scale, 1f);
 
+        float verticalSpace = Mathf.Max(0f, (safe.rect.height / scale - Height) * 0.5f);
+        if (verticalSpace != previousVerticalSpace)
+        {
+            previousVerticalSpace = verticalSpace;
+            puzzleHeader.anchoredPosition = Vector2.up * verticalSpace;
+            puzzleFooter.anchoredPosition = Vector2.down * (verticalSpace * 0.78f);
+            playControls.anchoredPosition = Vector2.down * (verticalSpace * 0.52f);
+        }
+
         if (visible.alpha < 1f)
             visible.alpha = Mathf.MoveTowards(visible.alpha, 1f, delta * 4f);
 
@@ -358,6 +396,12 @@ internal sealed class CampaignHud
 
         if (IsModalOpen && overlay.alpha < 1f)
             overlay.alpha = Mathf.MoveTowards(overlay.alpha, 1f, delta * 5f);
+
+        if (showingHint != Board.HasHint)
+        {
+            showingHint = Board.HasHint;
+            guide.text = showingHint ? "The blue arrow has a clear exit." : levelGuide;
+        }
     }
 
     public void Dispose()
@@ -388,6 +432,8 @@ internal sealed class CampaignHud
         Stretch(rect);
         var board = rect.gameObject.AddComponent<ArrowBoard>();
         board.raycastTarget = interactive;
+        board.UsePreviewColors = !interactive;
+        board.SetGridVisible(!interactive);
         return board;
     }
 
@@ -490,7 +536,7 @@ internal sealed class CampaignHud
         RectTransform rect = Box(parent, name, x, y, width, height, background);
         Image image = rect.GetComponent<Image>();
         image.raycastTarget = true;
-        var button = rect.gameObject.AddComponent<Button>();
+        var button = rect.gameObject.AddComponent<CampaignButton>();
         button.targetGraphic = image;
         ColorBlock colors = button.colors;
         colors.highlightedColor = new Color(0.93f, 0.96f, 1f);
@@ -502,6 +548,7 @@ internal sealed class CampaignHud
         text = Text(rect, "Label", label, height >= 70f ? 28f : 23f, FontStyles.Bold, foreground, TextAlignmentOptions.Center,
             0f, 0f, width, height);
         Stretch(text.rectTransform);
+        button.Label = text.rectTransform;
         return button;
     }
 

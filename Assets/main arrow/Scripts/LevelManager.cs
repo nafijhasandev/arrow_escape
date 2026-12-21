@@ -21,6 +21,7 @@ public class LevelManager : MonoBehaviour
     private const string CampaignLevelKey = "ArrowCampaign.Level";
     private const string UnlockedKey = "ArrowCampaign.Unlocked";
     private const string ClearedKey = "ArrowCampaign.Cleared";
+    private const string GridKey = "ArrowCampaign.Grid";
     private enum View { Title, Lobby, Game, Win, Loss }
 
     private int currentLevelIndex;
@@ -65,6 +66,7 @@ public class LevelManager : MonoBehaviour
         audioFeedback = new CampaignAudio(gameObject);
         hud = new CampaignHud(canvas, campaignFont, this);
         hud.SetSound(audioFeedback.Enabled);
+        hud.SetGrid(PlayerPrefs.GetInt(GridKey, 0) != 0);
         hud.Board.Released = OnArrowReleased;
         hud.Board.Hit = OnArrowHit;
         hud.Board.Finished = OnBoardCleared;
@@ -253,6 +255,16 @@ public class LevelManager : MonoBehaviour
         audioFeedback.Toggle();
         hud.SetSound(audioFeedback.Enabled);
     }
+
+    internal void ToggleGrid()
+    {
+        bool visible = !hud.Board.GridVisible;
+        hud.SetGrid(visible);
+        PlayerPrefs.SetInt(GridKey, visible ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
+    internal void ShowHint() => hud.Board.ShowHint();
 
     private void SaveCampaign(int nextIndex)
     {
