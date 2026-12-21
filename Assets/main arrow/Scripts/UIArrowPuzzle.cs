@@ -37,6 +37,8 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
     private RectTransform arrowRect;
     private Image arrowImage;
     private Camera mainCam;
+    private MaterialPropertyBlock lineProperties;
+    private static readonly int LineColorProperty = Shader.PropertyToID("_Color");
 
     private bool isMoving = false;
     private bool isBlockedSequence = false;
@@ -84,7 +86,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
     void Start()
     {
-        SetupArrowPuzzle();
+        SetupArrowPuzzle(Application.IsPlaying(gameObject));
 
         if (Application.isPlaying)
         {
@@ -98,10 +100,10 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         if (arrowImage == null) arrowImage = GetComponent<Image>();
         if (lineRenderer == null) lineRenderer = GetComponent<LineRenderer>();
         if (mainCam == null) mainCam = Camera.main;
-        SetupArrowPuzzle();
+        SetupArrowPuzzle(false);
     }
 
-    void SetupArrowPuzzle()
+    void SetupArrowPuzzle(bool updateMaterial)
     {
         if (waypoints == null || waypoints.Count < 2 || arrowRect == null) return;
 
@@ -123,7 +125,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
 
         SetupDirectionAndRotation();
         InitializeTrack();
-        SetArrowColor(normalColor);
+        SetArrowColor(normalColor, updateMaterial);
     }
 
     void SetupDirectionAndRotation()
@@ -372,7 +374,7 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
         }
     }
 
-    void SetArrowColor(Color col)
+    void SetArrowColor(Color col, bool updateMaterial = true)
     {
         if (arrowImage != null)
         {
@@ -384,9 +386,12 @@ public class UIArrowPuzzle : MonoBehaviour, IPointerClickHandler
             lineRenderer.startColor = col;
             lineRenderer.endColor = col;
 
-            if (Application.isPlaying && lineRenderer.sharedMaterial != null && lineRenderer.sharedMaterial.HasProperty("_Color"))
+            if (updateMaterial && lineRenderer.sharedMaterial != null && lineRenderer.sharedMaterial.HasProperty(LineColorProperty))
             {
-                lineRenderer.material.color = col;
+                lineProperties ??= new MaterialPropertyBlock();
+                lineRenderer.GetPropertyBlock(lineProperties);
+                lineProperties.SetColor(LineColorProperty, col);
+                lineRenderer.SetPropertyBlock(lineProperties);
             }
         }
     }
